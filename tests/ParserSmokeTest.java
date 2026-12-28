@@ -29,6 +29,12 @@ public class ParserSmokeTest {
     if (!ObdResponseParser.parsePidResponse("NO DATA").isEmpty()) throw new AssertionError("Invalid response must not create readings");
     String vin = ObdResponseParser.parseVin("7E8 10 14 49 02 01 31 48 47 43 4D 38 32 36 33 33 41 30 30 34 33 35 32 00");
     if (!"1HGCM82633A004352".equals(vin)) throw new AssertionError("VIN parse failed: " + vin);
+    if (!readiness.contains("Catalisador: concluído") || !readiness.contains("Aquecedor do sensor de oxigênio: concluído"))
+      throw new AssertionError("Spark readiness C/D bit mapping failed: " + readiness);
+    String dieselReadiness = ObdResponseParser.parseReadiness("7E8 06 41 01 00 0F A9 08");
+    if (!dieselReadiness.contains("diesel") || !dieselReadiness.contains("Pressão de sobrealimentação: INCOMPLETO")
+        || !dieselReadiness.contains("Filtro de partículas: concluído"))
+      throw new AssertionError("Diesel readiness mapping failed: " + dieselReadiness);
     if (!DtcCatalog.describe("P0420").contains("catalisador")) throw new AssertionError("DTC description missing");
     if (!DtcCatalog.describe("U0100").contains("Comunicação")) throw new AssertionError("Generic DTC fallback missing");
     System.out.println("OK: OBD RPM, speed, coolant, MAF, fuel, stored/pending DTC, supported PIDs, readiness, multi-ECU and J1939 frame parsers");
