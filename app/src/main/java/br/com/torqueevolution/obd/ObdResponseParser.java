@@ -231,27 +231,32 @@ public final class ObdResponseParser {
     public static List<String> parseDtcs(String response) {
         List<String> result = new ArrayList<>();
         if (response == null) return result;
-        String hex = response.toUpperCase(Locale.ROOT).replaceAll("[^0-9A-F]", "");
-        int at = -1;
-        for (String service : new String[]{"43", "47", "4A"}) {
-            at = hex.indexOf(service);
-            if (at >= 0) break;
-        }
-        if (at < 0) return result;
-        hex = hex.substring(at + 2);
-        for (int i = 0; i + 4 <= hex.length(); i += 4) {
-            String pair = hex.substring(i, i + 4);
-            if (pair.equals("0000")) continue;
-            try {
-                int x = Integer.parseInt(pair.substring(0, 2), 16);
-                int y = Integer.parseInt(pair.substring(2), 16);
-                int family = (x >> 6) & 3;
-                char prefix = "PCBU".charAt(family);
-                int d1 = (x >> 4) & 3, d2 = x & 15, d3 = (y >> 4) & 15, d4 = y & 15;
-                result.add(String.format(Locale.US, "%c%d%X%X%X", prefix, d1, d2, d3, d4));
-            } catch (RuntimeException ignored) { }
+        // ELM may return DTC replies from several ECUs. Keep each ECU line
+        // isolated so a following CAN header/length cannot become a fake DTC.
+        String[] lines = response.toUpperCase(Locale.ROOT).split("[\\r\\n]+");
+        for (String line : lines) {
+            String hex = line.replaceAll("[^0-9A-F]", "");
+            int at = -1;
+            for (String service : new String[]{"43", "47", "4A"}) {
+                at = hex.indexOf(service);
+                if (at >= 0) break;
+            }
+            if (at < 0) continue;
+            hex = hex.substring(at + 2);
+            for (int i = 0; i + 4 <= hex.length(); i += 4) {
+                String pair = hex.substring(i, i + 4);
+                if (pair.equals("0000")) continue;
+                try {
+                    int x = Integer.parseInt(pair.substring(0, 2), 16);
+                    int y = Integer.parseInt(pair.substring(2), 16);
+                    int family = (x >> 6) & 3;
+                    char prefix = "PCBU".charAt(family);
+                    int d1 = (x >> 4) & 3, d2 = x & 15, d3 = (y >> 4) & 15, d4 = y & 15;
+                    String code = String.format(Locale.US, "%c%d%X%X%X", prefix, d1, d2, d3, d4);
+                    if (!result.contains(code)) result.add(code);
+                } catch (RuntimeException ignored) { }
+            }
         }
         return result;
     }
-
 }
