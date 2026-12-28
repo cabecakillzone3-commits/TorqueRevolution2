@@ -28,10 +28,25 @@ public final class ElmConnection {
 
     public boolean connectBluetooth(BluetoothDevice device) {
         close();
+        if (device == null) return false;
+        // Many low-cost ELM327 adapters expose only an insecure SPP service.
+        // Try authenticated RFCOMM first, then the common insecure SPP variant.
         try {
             bluetoothSocket = device.createRfcommSocketToServiceRecord(SPP);
-            bluetoothSocket.connect(); input = bluetoothSocket.getInputStream(); output = bluetoothSocket.getOutputStream();
-            initialize(); return true;
+            bluetoothSocket.connect();
+        } catch (Exception secureFailure) {
+            try { if (bluetoothSocket != null) bluetoothSocket.close(); } catch (Exception ignored) {}
+            bluetoothSocket = null;
+            try {
+                bluetoothSocket = device.createInsecureRfcommSocketToServiceRecord(SPP);
+                bluetoothSocket.connect();
+            } catch (Exception insecureFailure) { close(); return false; }
+        }
+        try {
+            input = bluetoothSocket.getInputStream();
+            output = bluetoothSocket.getOutputStream();
+            initialize();
+            return true;
         } catch (Exception e) { close(); return false; }
     }
     public boolean connectWifi(String host, int port) {
@@ -74,7 +89,7 @@ public final class ElmConnection {
                         Thread.sleep(10);
                     }
                 }
-                return response.toString().replace("\\r", "\\n").trim();
+                return response.toString().replace('\r', '\n').replaceAll("\\n{2,}", "\\n").trim();
             } catch (Exception e) { return "Erro de comunicação: " + e.getMessage(); }
         }
     }
@@ -100,7 +115,7 @@ public final class ElmConnection {
                     int b;
                     try { b = input.read(); } catch (java.net.SocketTimeoutException timeout) { continue; }
                     if (b < 0) { reason = "Conexão encerrada pelo adaptador"; break; }
-                    if (b == '>') { if (line.length() > 0) { listener.onLine(line.toString().trim()); line.setLength(0); } reason = "Prompt do adaptador recebido"; break; }
+                    if (b == '>') { if (line.length() > 0) { if (listener != null) listener.onLine(line.toString().trim()); line.setLength(0); } reason = "Prompt do adaptador recebido"; break; }
                     if (b == '\r' || b == '\n') {
                         if (line.length() > 0) { listener.onLine(line.toString().trim()); line.setLength(0); }
                     } else if (b >= 32 && b <= 126) line.append((char)b);
@@ -111,9 +126,14 @@ public final class ElmConnection {
         monitorThread.setDaemon(true); monitorThread.start(); return true;
     }
     public void stopMonitor() {
-        monitoring.set(false);
-        // ELM327 exits ATMA on any key; ESC is commonly accepted by clones.
-        synchronized (ioLock) { try { if (output != null) { output.write(27); output.flush(); } } catch (Exception ignored) {} }
+        boolean wasMonitoring = monitoring.getAndSet(false);
+        // Send ESC only when ATMA is actually active; otherwise it can pollute
+        // the next command/response exchange on inexpensive adapters.
+        if (wasMonitoring) {
+            synchronized (ioLock) {
+                try { if (output != null) { output.write(27); output.flush(); } } catch (Exception ignored) {}
+            }
+        }
     }
     public boolean isMonitoring() { return monitoring.get(); }
 
