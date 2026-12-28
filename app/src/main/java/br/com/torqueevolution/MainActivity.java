@@ -272,21 +272,53 @@ public class MainActivity extends Activity {
     }
 
     private void showDashboard() {
-        clear(); liveGauges.clear();
-        TextView intro = text("INFORMAÇÕES EM TEMPO REAL", 12, muted, true); content.addView(intro);
-        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
-        row.addView(gauge("RPM", "—", "rpm"), new LinearLayout.LayoutParams(0, dp(150), 1));
-        row.addView(gauge("VELOCIDADE", "—", "km/h"), new LinearLayout.LayoutParams(0, dp(150), 1)); content.addView(row);
-        LinearLayout row2 = new LinearLayout(this); row2.setOrientation(LinearLayout.HORIZONTAL);
-        row2.addView(gauge("TEMP. MOTOR", "—", "°C"), new LinearLayout.LayoutParams(0, dp(135), 1));
-        row2.addView(gauge("TENSÃO", "—", "V"), new LinearLayout.LayoutParams(0, dp(135), 1)); content.addView(row2);
-        Button connect = button("CONECTAR ADAPTADOR"); connect.setOnClickListener(v ->
-                new AlertDialog.Builder(this).setTitle("Conectar adaptador").setItems(new String[]{"Bluetooth","Wi-Fi"}, (d,w) -> { if (w==0) chooseBluetooth(); else wifiDialog(); }).show());
-        content.addView(connect);
-        Button live = button("RETOMAR LEITURA AUTOMÁTICA"); live.setOnClickListener(v -> startLivePolling()); content.addView(live);
-        Button stopLive = button("PAUSAR LEITURA AUTOMÁTICA"); stopLive.setOnClickListener(v -> livePolling.set(false)); content.addView(stopLive);
-        liveOutput = text("Aguardando conexão e leitura dos sensores...", 13, Color.WHITE, false);
-        liveOutput.setPadding(14,14,14,14); liveOutput.setBackground(roundPanel()); content.addView(liveOutput);
+        clear();
+        liveGauges.clear();
+        TextView section = text("PAINEL DE INSTRUMENTOS", 11, muted, true);
+        section.setLetterSpacing(0.12f);
+        section.setPadding(dp(2), dp(4), 0, dp(12));
+        content.addView(section);
+
+        LinearLayout status = new LinearLayout(this);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        status.setPadding(dp(13), dp(10), dp(13), dp(10));
+        status.setBackground(roundPanel());
+        TextView state = text(connection.isConnected() ? "● ADAPTADOR CONECTADO" : "● AGUARDANDO ADAPTADOR", 10,
+                connection.isConnected() ? Color.rgb(91, 205, 133) : Color.rgb(235, 174, 76), true);
+        status.addView(state, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView protocol = text("OBD-II", 10, muted, true);
+        status.addView(protocol);
+        content.addView(status, bottomParams(0, dp(12)));
+
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setGravity(Gravity.CENTER);
+        row1.addView(gauge("RPM", "—", "rpm"), new LinearLayout.LayoutParams(0, dp(188), 1));
+        row1.addView(gauge("VELOCIDADE", "—", "km/h"), new LinearLayout.LayoutParams(0, dp(188), 1));
+        content.addView(row1);
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.setGravity(Gravity.CENTER);
+        row2.addView(gauge("TEMP. MOTOR", "—", "°C"), new LinearLayout.LayoutParams(0, dp(188), 1));
+        row2.addView(gauge("TENSÃO", "—", "V"), new LinearLayout.LayoutParams(0, dp(188), 1));
+        content.addView(row2);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        Button connect = button("CONECTAR");
+        connect.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Conectar adaptador")
+                .setItems(new String[]{"Bluetooth", "Wi-Fi"}, (d, w) -> { if (w == 0) chooseBluetooth(); else wifiDialog(); }).show());
+        Button pause = button("PAUSAR");
+        pause.setOnClickListener(v -> { livePolling.set(false); toast("Leitura pausada."); });
+        actions.addView(connect, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams pauseLp = new LinearLayout.LayoutParams(0, -2, 1);
+        pauseLp.leftMargin = dp(8);
+        actions.addView(pause, pauseLp);
+        content.addView(actions);
+        liveOutput = text("Aguardando dados da ECU. Conecte o adaptador para iniciar a leitura automática.", 12, muted, false);
+        liveOutput.setPadding(dp(14), dp(13), dp(14), dp(13));
+        liveOutput.setBackground(roundPanel());
+        content.addView(liveOutput);
     }
 
     private void showGraphs() {
@@ -319,7 +351,9 @@ public class MainActivity extends Activity {
     private View gauge(String label, String value, String unit) {
         int pid = "RPM".equals(label) ? 0x0C : "VELOCIDADE".equals(label) ? 0x0D :
                 "TEMP. MOTOR".equals(label) ? 0x05 : "TENSÃO".equals(label) ? 0x42 : -1;
-        LiveGaugeView view = new LiveGaugeView(label, value, unit);
+        float max = "RPM".equals(label) ? 8000f : "VELOCIDADE".equals(label) ? 240f :
+                "TEMP. MOTOR".equals(label) ? 150f : 18f;
+        LiveGaugeView view = new LiveGaugeView(label, value, unit, max);
         if (pid >= 0) liveGauges.put(pid, view);
         return view;
     }
@@ -332,30 +366,74 @@ public class MainActivity extends Activity {
     private final class LiveGaugeView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final String label;
+        private final float maxValue;
         private String value, unit;
-        LiveGaugeView(String label, String value, String unit) {
-            super(MainActivity.this); this.label=label; this.value=value; this.unit=unit;
+        private float numericValue = -1f;
+        LiveGaugeView(String label, String value, String unit, float maxValue) {
+            super(MainActivity.this);
+            this.label = label; this.value = value; this.unit = unit; this.maxValue = maxValue;
             setBackground(roundPanel());
         }
-        void setReading(String value, String unit) { this.value=value; this.unit=unit; postInvalidate(); }
+        void setReading(String value, String unit) {
+            this.value = value; this.unit = unit;
+            try { this.numericValue = Float.parseFloat(value.replace(",", ".")); }
+            catch (Exception ignored) { this.numericValue = -1f; }
+            postInvalidate();
+        }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            float w=getWidth(), h=getHeight(), cx=w/2f, cy=h/2f+dp(5);
-            float radius=Math.min(w,h)*0.34f;
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(5));
-            paint.setColor(Color.rgb(75,78,84));
-            canvas.drawArc(new RectF(cx-radius,cy-radius,cx+radius,cy+radius),135,270,false,paint);
-            paint.setColor(red);
-            canvas.drawArc(new RectF(cx-radius,cy-radius,cx+radius,cy+radius),135,145,false,paint);
-            paint.setStyle(Paint.Style.FILL); paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTypeface(Typeface.DEFAULT_BOLD); paint.setTextSize(sp(11)); paint.setColor(muted);
-            canvas.drawText(label,cx,dp(22),paint);
-            paint.setTextSize(sp(25)); paint.setColor(Color.WHITE);
-            canvas.drawText(value,cx,cy+dp(8),paint);
-            paint.setTextSize(sp(11)); paint.setColor(red);
-            canvas.drawText(unit,cx,cy+dp(28),paint);
+            float w = getWidth(), h = getHeight();
+            float cx = w / 2f, cy = h * 0.52f;
+            float radius = Math.min(w * 0.39f, h * 0.34f);
+            RectF dial = new RectF(cx-radius, cy-radius, cx+radius, cy+radius);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(dp(7));
+            paint.setColor(Color.rgb(61, 67, 74));
+            canvas.drawArc(dial, 135, 270, false, paint);
+            paint.setColor(Color.rgb(83, 190, 126));
+            canvas.drawArc(dial, 135, 190, false, paint);
+            paint.setColor(Color.rgb(224, 174, 73));
+            canvas.drawArc(dial, 325, 42, false, paint);
+            paint.setStrokeWidth(dp(1.5f));
+            paint.setColor(Color.rgb(190, 197, 205));
+            for (int tick = 0; tick <= 10; tick++) {
+                double angle = Math.toRadians(135 + tick * 27);
+                float inner = radius - dp(tick % 2 == 0 ? 10 : 6);
+                float outer = radius - dp(1);
+                canvas.drawLine(cx + (float)Math.cos(angle)*inner, cy + (float)Math.sin(angle)*inner,
+                        cx + (float)Math.cos(angle)*outer, cy + (float)Math.sin(angle)*outer, paint);
+            }
+            if (numericValue >= 0) {
+                float fraction = Math.max(0f, Math.min(1f, numericValue / maxValue));
+                double angle = Math.toRadians(135 + fraction * 270);
+                float needle = radius - dp(13);
+                paint.setStrokeWidth(dp(2));
+                paint.setColor(Color.rgb(240, 78, 83));
+                canvas.drawLine(cx, cy, cx + (float)Math.cos(angle)*needle, cy + (float)Math.sin(angle)*needle, paint);
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(cx, cy, dp(4), paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextSize(sp(10));
+            paint.setColor(muted);
+            canvas.drawText(label, cx, dp(19), paint);
+            paint.setTextSize(sp(22));
+            paint.setColor(Color.WHITE);
+            canvas.drawText(value, cx, cy + dp(8), paint);
+            paint.setTextSize(sp(10));
+            paint.setColor(Color.rgb(105, 196, 143));
+            canvas.drawText(unit, cx, cy + dp(25), paint);
+            paint.setTypeface(Typeface.DEFAULT);
+            paint.setTextSize(sp(9));
+            paint.setColor(muted);
+            canvas.drawText("0", cx-radius+dp(2), cy+radius*0.60f, paint);
+            canvas.drawText(String.valueOf((int)maxValue), cx+radius-dp(4), cy+radius*0.60f, paint);
         }
     }
+
     private float sp(float value) { return value * getResources().getDisplayMetrics().scaledDensity; }
     private android.graphics.drawable.GradientDrawable roundPanel() {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
