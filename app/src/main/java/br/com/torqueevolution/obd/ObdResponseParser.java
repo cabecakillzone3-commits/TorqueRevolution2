@@ -69,14 +69,11 @@ public final class ObdResponseParser {
             case 0x0F: return val(pid,"Temperatura do ar de admissão",a-40,"°C");
             case 0x10: return val(pid,"Fluxo de ar (MAF)",ab/100.0,"g/s");
             case 0x11: return pct(pid,"Posição absoluta da borboleta",a);
-            case 0x12: return val(pid,"Ar secundário",a,"estado");
-            case 0x13: return val(pid,"Sensores de oxigênio presentes",a,"máscara");
             case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x19:
             case 0x1A: case 0x1B:
                 return val(pid,"Sensor de oxigênio " + (pid-0x13), a/200.0,
                         "V | Correção curta: " + String.format(Locale.US,"%.2f",((b-128)*100.0/128.0)) + "%");
             case 0x1C: return val(pid,"Padrão OBD informado pela ECU",a,"código");
-            case 0x1D: return val(pid,"Sensores de oxigênio presentes (bancos)",a,"máscara");
             case 0x1E: return val(pid,"Entrada auxiliar",a,"estado");
             case 0x1F: return val(pid,"Tempo desde partida",ab,"s");
             case 0x21: return val(pid,"Distância com MIL acesa",ab,"km");
@@ -111,8 +108,6 @@ public final class ObdResponseParser {
             case 0x62: return pct(pid,"Torque real do motor",a-125,100.0/125.0);
             case 0x63: return val(pid,"Torque de referência do motor",ab,"Nm");
             case 0x66: return val(pid,"Fluxo de ar MAF (sensores A/B)", ab/32.0, "g/s | Sensor B: " + String.format(Locale.US,"%.2f",(c*256+d)/32.0) + " g/s");
-            case 0x67: return val(pid,"Temperatura do líquido de arrefecimento",a-40,"°C");
-            case 0x68: return val(pid,"Temperatura do ar de admissão",a-40,"°C");
             default: return null;
         }
     }
