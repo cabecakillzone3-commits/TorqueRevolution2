@@ -35,6 +35,7 @@ public class ParserSmokeTest {
     if (!dieselReadiness.contains("diesel") || !dieselReadiness.contains("Pressão de sobrealimentação: INCOMPLETO")
         || !dieselReadiness.contains("Filtro de partículas: concluído"))
       throw new AssertionError("Diesel readiness mapping failed: " + dieselReadiness);
+    if (!"P0133".equals(ObdResponseParser.parseFreezeFrameDtc("7E8 04 42 02 01 33"))) throw new AssertionError("Freeze-frame DTC parse failed");
     if (!DtcCatalog.describe("P0420").contains("catalisador")) throw new AssertionError("DTC description missing");
     if (!DtcCatalog.describe("U0100").contains("Comunicação")) throw new AssertionError("Generic DTC fallback missing");
     System.out.println("OK: OBD RPM, speed, coolant, MAF, fuel, stored/pending DTC, supported PIDs, readiness, multi-ECU and J1939 frame parsers");
