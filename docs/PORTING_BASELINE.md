@@ -4,7 +4,7 @@
 
 A portabilidade pretendida usa o APK OpenTorque 1.12.108 Unofficial como base técnica, compara o Torque Pro 1.12.108 original e preserva o comportamento do aplicativo onde isso for permitido. O módulo Android Java criado anteriormente não é a base funcional do Torque Pro; ele fica separado até que o código Smali original seja analisado.
 
-## Comparação feita nos APKs enviados
+## Identificação dos arquivos recebidos\n\n- Torque Pro original SHA-256: `fbbd3b15c6f10337edfd527614eec90a48c524d8338ece4dc214f8cc488f8b0a`.\n- OpenTorque SHA-256: `eacf70c8259eb478932ba7bd89f1e68b61fd18193d6be618dc60f497c1a4fd88`.\n\n## Comparação feita nos APKs enviados
 
 | Item | Torque Pro original | OpenTorque |
 |---|---|---|
@@ -20,7 +20,7 @@ As três bibliotecas nativas compartilhadas entre os APKs têm os mesmos bytes. 
 
 ## Atenção de segurança
 
-O DEX do OpenTorque contém textos como `Get Liteapks Mod Store`, `FLITEAPKS.COM and 9MOD.COM` e `https://liteapks.com/app.html`, que não aparecem no DEX original comparado. Isso não prova por si só que haja execução maliciosa, mas é motivo para inspecionar as classes adicionadas e remover qualquer integração promocional/terceira que não seja desejada antes de transformar o APK na base de distribuição.
+O DEX do OpenTorque contém textos como `Get Liteapks Mod Store`, `FLITEAPKS.COM and 9MOD.COM` e `https://liteapks.com/app.html`, que não aparecem no DEX original comparado. Isso não prova por si só que haja execução maliciosa. As mensagens são exclusivas do DEX do fork comparado ao original e precisam ser localizadas em classes/métodos Smali para determinar se são código ativo ou strings residuais. Não distribuir nem incorporar esses componentes antes dessa auditoria.
 
 ## Procedimento técnico
 
