@@ -31,7 +31,8 @@ public final class ObdResponseParser {
                     int w = required >= 12 ? Integer.parseInt(hex.substring(at + 10, at + 12), 16) : 0;
                     Reading reading = decodeStandardPid(pid, x, y, z, w);
                     if (reading != null) out.add(reading);
-                    at += 2 + (required - 4);
+                    // Advance past the complete 41 PID data record; required is measured in hex characters.
+                    at += required;
                     int next = hex.indexOf("41", at);
                     if (next < 0) break;
                     at = next;
