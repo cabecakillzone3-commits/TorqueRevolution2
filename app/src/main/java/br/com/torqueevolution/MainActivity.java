@@ -361,7 +361,7 @@ public class MainActivity extends Activity {
         addOutput("REFERÊNCIAS DE COMPATIBILIDADE: VAG (MQB, PQ26 e MLB-EVO), Toyota/Lexus CAN, Renault/Dacia selecionados e funções de serviço Hyundai/Kia, GM e outros conforme ECU. Isso não significa que todos os modelos ou módulos sejam compatíveis.");
         addOutput("PROTEÇÃO: nesta versão, o Coding é apenas informativo. Nenhum comando de gravação será enviado. A implementação de escrita exigirá leitura da configuração original, identificação inequívoca da ECU, validação de compatibilidade, backup e confirmação explícita.");
         Button identify = button("IDENTIFICAR VEÍCULO (VIN)");
-        identify.setOnClickListener(v -> runVinIdentification());
+        identify.setOnClickListener(v -> new Thread(() -> { String raw = connection.command("0902"); String parsed = ObdResponseParser.parseVin(raw); runOnUiThread(() -> addOutput(parsed.isEmpty() ? "A ECU não forneceu um VIN válido nesta resposta.\\nResposta: " + raw : "VIN identificado: " + parsed)); }).start());
         content.addView(identify);
         Button back = button("VOLTAR AO INÍCIO");
         back.setOnClickListener(v -> navigate("INÍCIO"));
