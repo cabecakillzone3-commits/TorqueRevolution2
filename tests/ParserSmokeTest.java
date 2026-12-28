@@ -25,6 +25,9 @@ public class ParserSmokeTest {
     String readiness = ObdResponseParser.parseReadiness("7E8 06 41 01 81 07 65 00");
     if (!readiness.contains("MIL: ACESO") || !readiness.contains("DTC armazenados: 1") || !readiness.contains("\nMotor:")) throw new AssertionError("Readiness parse/line-break failed: "+readiness);
     var multi = ObdResponseParser.parsePidResponse("7E8 04 41 0C 1A F8\n7E9 03 41 0D 32");
+    var sameLineMulti = ObdResponseParser.parsePidResponse("410C1AF8410D32");
+    if (sameLineMulti.size()!=2 || !"1726".equals(sameLineMulti.get(0).value) || !"50".equals(sameLineMulti.get(1).value))
+      throw new AssertionError("Consecutive PID records in one ELM line failed: "+sameLineMulti.size());
     if (multi.size()!=2 || !"1726".equals(multi.get(0).value) || !"50".equals(multi.get(1).value))
       throw new AssertionError("Multi ECU/multi PID response failed: "+multi.size());
     var coolant = ObdResponseParser.parsePidResponse("7E8 03 41 05 7B");
