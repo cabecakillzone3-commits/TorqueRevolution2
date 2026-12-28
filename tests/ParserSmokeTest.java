@@ -1,8 +1,12 @@
-import br.com.torqueevolution.obd.ObdResponseParser;
+import br.com.torqueevolution.obd.ObdResponseParser;\nimport br.com.torqueevolution.obd.AdapterInfo;
 import br.com.torqueevolution.obd.DtcCatalog;
 import br.com.torqueevolution.data.J1939FrameParser;
 public class ParserSmokeTest {
   public static void main(String[] args) {
+    if (!AdapterInfo.protocolName("A6").contains("11 bits / 500")) throw new AssertionError("ATDPN protocol 6 mapping failed");
+    if (!AdapterInfo.protocolName("A9").contains("29 bits / 250")) throw new AssertionError("ATDPN protocol 9 mapping failed");
+    if (!AdapterInfo.protocolName("A?").contains("Desconhecido")) throw new AssertionError("Unknown ATDPN must remain unknown");
+    if (!AdapterInfo.format("ELM327 v1.5", "OBDII to RS232 Interpreter", "A6").contains("11 bits / 500")) throw new AssertionError("Adapter info formatting failed");
     var readings = ObdResponseParser.parsePidResponse("7E8 04 41 0C 1A F8");
     if (readings.size()!=1 || !"1726".equals(readings.get(0).value)) throw new AssertionError("RPM parse failed: "+readings.size());
     var speed = ObdResponseParser.parsePidResponse("7E8 03 41 0D 64");
