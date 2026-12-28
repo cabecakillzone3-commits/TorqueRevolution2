@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$ApkPath,
-    [string]$OutputRoot = (Join-Path $PSScriptRoot "..\..\port-work")
+    [string]$OutputRoot = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,6 +20,9 @@ if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
     throw "Java não encontrado. Instale o JDK 17 ou superior e tente novamente."
 }
 
+$scriptPath = $MyInvocation.MyCommand.Path
+if ([string]::IsNullOrWhiteSpace($scriptPath)) { throw "Não foi possível localizar o caminho deste script. Salve o arquivo .ps1 no disco antes de executar." }
+if ([string]::IsNullOrWhiteSpace($OutputRoot)) { $OutputRoot = Join-Path (Split-Path -Parent $scriptPath) "..\..\port-work" }
 $root = [IO.Path]::GetFullPath($OutputRoot)
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 $toolPath = Join-Path $root "apktool_$ApktoolVersion.jar"
