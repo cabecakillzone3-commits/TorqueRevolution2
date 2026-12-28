@@ -22,6 +22,10 @@ public class ParserSmokeTest {
     if (coolant.size()!=1 || !"83".equals(coolant.get(0).value)) throw new AssertionError("Coolant PID failed");
     var maf = ObdResponseParser.parsePidResponse("7E8 04 41 10 13 88");
     if (maf.size()!=1 || !"50".equals(maf.get(0).value)) throw new AssertionError("MAF PID failed");
+    var mafBoth = ObdResponseParser.parsePidResponse("7E8 06 41 66 00 20 00 40");
+    if (mafBoth.size()!=1 || !"1".equals(mafBoth.get(0).value) || !mafBoth.get(0).unit.contains("Sensor B: 2.00")) throw new AssertionError("MAF PID 66 four-byte parse failed: "+mafBoth);
+    var oxygen = ObdResponseParser.parsePidResponse("7E8 04 41 14 64 80");
+    if (oxygen.size()!=1 || !"0.50".equals(oxygen.get(0).value) || !oxygen.get(0).unit.contains("Correção curta: 0.00%")) throw new AssertionError("Oxygen sensor PID parse failed: "+oxygen);
     var fuel = ObdResponseParser.parsePidResponse("7E8 03 41 2F 80");
     if (fuel.size()!=1 || !"50.20".equals(fuel.get(0).value)) throw new AssertionError("Fuel level PID failed");
     var pending = ObdResponseParser.parseDtcs("47 01 01 00 00");
