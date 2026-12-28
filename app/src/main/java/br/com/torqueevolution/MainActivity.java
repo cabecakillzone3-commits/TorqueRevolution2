@@ -395,7 +395,7 @@ public class MainActivity extends Activity {
             canvas.drawArc(dial, 135, 190, false, paint);
             paint.setColor(Color.rgb(224, 174, 73));
             canvas.drawArc(dial, 325, 42, false, paint);
-            paint.setStrokeWidth(dp(1.5f));
+            paint.setStrokeWidth(dp(2));
             paint.setColor(Color.rgb(190, 197, 205));
             for (int tick = 0; tick <= 10; tick++) {
                 double angle = Math.toRadians(135 + tick * 27);
