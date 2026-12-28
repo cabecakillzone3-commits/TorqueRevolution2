@@ -1,4 +1,5 @@
-import br.com.torqueevolution.obd.ObdResponseParser;\nimport br.com.torqueevolution.obd.AdapterInfo;
+import br.com.torqueevolution.obd.ObdResponseParser;
+import br.com.torqueevolution.obd.AdapterInfo;
 import br.com.torqueevolution.obd.DtcCatalog;
 import br.com.torqueevolution.data.J1939FrameParser;
 public class ParserSmokeTest {
