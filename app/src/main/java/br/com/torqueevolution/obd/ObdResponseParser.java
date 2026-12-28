@@ -126,19 +126,24 @@ public final class ObdResponseParser {
     public static List<Integer> parseSupportedPids(String response) {
         List<Integer> result = new ArrayList<>();
         if (response == null) return result;
-        String hex = response.toUpperCase(Locale.ROOT).replaceAll("[^0-9A-F]", "");
-        int pos = 0;
-        while (pos + 10 <= hex.length()) {
-            int marker = hex.indexOf("41", pos);
-            if (marker < 0 || marker + 12 > hex.length()) break;
+        // A bitmap is exactly one service marker, base PID and four data bytes.
+        // Never join separate ECU lines: doing so can manufacture a bitmap from fragments.
+        String[] lines = response.toUpperCase(Locale.ROOT).split("[\\r\\n]+");
+        for (String line : lines) {
+            String hex = line.replaceAll("[^0-9A-F]", "");
+            int marker = hex.indexOf("41");
+            if (marker < 0 || marker + 12 > hex.length()) continue;
             try {
                 int base = Integer.parseInt(hex.substring(marker + 2, marker + 4), 16);
+                if (base != 0x00 && base != 0x20 && base != 0x40 && base != 0x60 && base != 0x80) continue;
                 long bits = Long.parseLong(hex.substring(marker + 4, marker + 12), 16);
                 for (int bit = 0; bit < 32; bit++) {
-                    if ((bits & (1L << (31 - bit))) != 0) result.add(base * 1 + bit + 1);
+                    if ((bits & (1L << (31 - bit))) != 0) {
+                        int pid = base + bit + 1;
+                        if (!result.contains(pid)) result.add(pid);
+                    }
                 }
-                pos = marker + 12;
-            } catch (RuntimeException ex) { pos = marker + 2; }
+            } catch (RuntimeException ignored) { }
         }
         return result;
     }
