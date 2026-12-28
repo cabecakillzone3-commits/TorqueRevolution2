@@ -29,6 +29,7 @@ import br.com.torqueevolution.obd.ElmConnection;
 import br.com.torqueevolution.data.J1939Catalog;
 import br.com.torqueevolution.data.J1939FrameParser;
 import br.com.torqueevolution.obd.ObdResponseParser;
+import br.com.torqueevolution.obd.DtcCatalog;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import java.util.ArrayList;
@@ -461,8 +462,15 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String raw = connection.command(service);
             List<String> codes = ObdResponseParser.parseDtcs(raw);
-            String result = codes.isEmpty() ? label + ": nenhum código interpretável.\nResposta: " + raw
-                    : label + " (" + codes.size() + "):\n" + android.text.TextUtils.join("\n", codes);
+            StringBuilder report = new StringBuilder();
+            if (codes.isEmpty()) {
+                report.append(label).append(": nenhum código interpretável.\nResposta: ").append(raw);
+            } else {
+                report.append(label).append(" (").append(codes.size()).append("):");
+                for (String code : codes) report.append("\n\n").append(DtcCatalog.format(code));
+                report.append("\n\nAs descrições são referências genéricas. Confirme a definição e o procedimento no manual técnico do veículo.");
+            }
+            String result = report.toString();
             runOnUiThread(() -> addOutput(result));
         }, "TorqueEvolution-DTC").start();
     }
