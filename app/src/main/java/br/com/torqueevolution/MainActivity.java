@@ -355,17 +355,40 @@ public class MainActivity extends Activity {
     private void showCoding() {
         clear();
         cardTitle("ECU CODING / PERSONALIZAÇÃO");
-        addOutput("Identifique o veículo e as unidades eletrônicas antes de exibir qualquer codificação. As funções dependem do fabricante, plataforma, ano, versão do módulo e adaptador.");
-        addOutput("CATEGORIAS PREVISTAS");
-        addOutput("• Iluminação e sinalização\n• Conforto, travas e vidros\n• Painel, avisos e instrumentos\n• Assistências e comportamento do veículo\n• Bateria, manutenção e adaptações\n• Configurações específicas de módulos");
-        addOutput("REFERÊNCIAS DE COMPATIBILIDADE: VAG (MQB, PQ26 e MLB-EVO), Toyota/Lexus CAN, Renault/Dacia selecionados e funções de serviço Hyundai/Kia, GM e outros conforme ECU. Isso não significa que todos os modelos ou módulos sejam compatíveis.");
-        addOutput("PROTEÇÃO: nesta versão, o Coding é apenas informativo. Nenhum comando de gravação será enviado. A implementação de escrita exigirá leitura da configuração original, identificação inequívoca da ECU, validação de compatibilidade, backup e confirmação explícita.");
-        Button identify = button("IDENTIFICAR VEÍCULO (VIN)");
-        identify.setOnClickListener(v -> new Thread(() -> { String raw = connection.command("0902"); String parsed = ObdResponseParser.parseVin(raw); runOnUiThread(() -> addOutput(parsed.isEmpty() ? "A ECU não forneceu um VIN válido nesta resposta.\\nResposta: " + raw : "VIN identificado: " + parsed)); }).start());
+        addOutput("CENTRAL MULTIMARCA");
+        addOutput("Selecione o fabricante para consultar o escopo de diagnóstico e os requisitos de codificação. A compatibilidade real será confirmada pelo VIN, identificação da ECU, ano, plataforma e interface.");
+        String[] manufacturers = {
+                "Volkswagen", "Audi", "SEAT", "Škoda", "BMW", "MINI", "Mercedes-Benz",
+                "Chevrolet", "Opel", "Fiat", "Jeep", "RAM", "Peugeot", "Citroën",
+                "Renault", "Dacia", "Toyota", "Lexus", "Honda", "Nissan", "Mitsubishi",
+                "Hyundai", "Kia", "Ford", "Volvo", "Subaru", "Suzuki", "BYD",
+                "GWM", "Chery", "CAOA Chery", "JAC", "Land Rover", "Porsche",
+                "Maserati", "Jaguar", "Outro fabricante"
+        };
+        Button choose = button("SELECIONAR FABRICANTE");
+        choose.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Fabricante do veículo")
+                .setItems(manufacturers, (dialog, which) -> showCodingManufacturer(manufacturers[which]))
+                .show());
+        content.addView(choose);
+        Button identify = button("IDENTIFICAR VEÍCULO PELO VIN");
+        identify.setOnClickListener(v -> new Thread(() -> {
+            String raw = connection.command("0902");
+            String parsed = ObdResponseParser.parseVin(raw);
+            runOnUiThread(() -> addOutput(parsed.isEmpty()
+                    ? "VIN não identificado pela ECU. Verifique a conexão e tente novamente. Resposta: " + raw
+                    : "VIN identificado: " + parsed + "\nO VIN será usado como dado de identificação, não como prova isolada de compatibilidade de Coding."));
+        }).start());
         content.addView(identify);
-        Button back = button("VOLTAR AO INÍCIO");
-        back.setOnClickListener(v -> navigate("INÍCIO"));
-        content.addView(back);
+        addOutput("CATEGORIAS DO CATÁLOGO");
+        addOutput("• Motor e gerenciamento\n• Transmissão e drivetrain\n• ABS / controle de estabilidade\n• Airbag e retenção\n• Carroceria, portas e conforto\n• Painel, iluminação e sinalização\n• Climatização\n• Direção e assistência\n• Bateria, manutenção e calibrações");
+        addOutput("SEGURANÇA: nenhuma gravação é executada nesta etapa. Cada função precisará de protocolo e procedimento específico do fabricante, leitura do valor original, backup verificável e rotina de recuperação.");
+    }
+
+    private void showCodingManufacturer(String manufacturer) {
+        addOutput("FABRICANTE SELECIONADO: " + manufacturer);
+        addOutput("Escopo inicial: identificação de módulos e leitura de dados disponíveis. O catálogo de funções será liberado por plataforma e ECU após validação de compatibilidade.");
+        addOutput("OBD-II genérico não garante acesso a ABS, airbag, transmissão ou codificação. Alguns veículos exigem interface, gateway, autenticação ou software de serviço específico.");
     }
 
     private void showDiagnostics() {
