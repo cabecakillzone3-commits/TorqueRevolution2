@@ -7,27 +7,28 @@
 - minSdk 16, targetSdk 34.
 - O OpenTorque não é a base deste port.
 
-## Alteração já aplicada no workspace
+## Alteração aplicada no workspace
 - Nome de apresentação em `res/values/strings.xml`: `Torque Evolution`.
-- Smali, recursos, assets e bibliotecas nativas mantidos do original nesta etapa.
+- Smali, recursos, assets e bibliotecas nativas preservados do APK original nesta etapa.
 - Package ID mantido para preservar componentes internos, intents e integrações.
 
-## Build local Windows
-Use `tools/porting/build-torque-evolution.ps1` com:
-- `-ProjectDir`: pasta raiz decodificada contendo `apktool.yml`.
-- `-ApktoolJar`: JAR oficial do Apktool.
-- `-AndroidBuildTools`: pasta da versão instalada do Android SDK Build-Tools.
-- `-OutputDir`: pasta de saída.
-- opcional `-KeystorePath`: keystore própria existente.
+## Script de reconstrução e assinatura
+Arquivo: `tools/porting/BUILD_TORQUE_EVOLUTION.ps1`
 
-O script reconstrói, alinha, assina e verifica o APK. Na primeira execução, cria uma keystore local e solicita senha forte. A keystore é essencial para futuras atualizações e deve ser guardada em backup seguro.
+Parâmetros obrigatórios:
+- `-ProjectDir`: pasta raiz decodificada contendo `apktool.yml` e `AndroidManifest.xml`.
+- `-ApktoolJar`: caminho do JAR oficial do Apktool.
+- `-AndroidBuildTools`: pasta de uma versão instalada do Android SDK Build-Tools.
+- `-OutputDir`: opcional; pasta de saída.
+
+O script verifica os pré-requisitos, reconstrói com Apktool, aplica zipalign, cria uma keystore local na primeira execução solicitando senha forte, assina e verifica a assinatura. Preserve a keystore e a senha para futuras versões.
 
 ## O que ainda não está validado
-- Não há build APK verificado nesta etapa.
-- Não há teste de instalação/abertura em dispositivo.
-- Não há teste de conexão com adaptador ELM327/OBD real.
+- Nenhum APK reconstruído/assinado foi gerado e verificado neste ambiente.
+- Nenhum teste de instalação/abertura em dispositivo foi realizado.
+- Nenhum teste de conexão com adaptador ELM327/OBD real foi realizado.
 - Licenciamento/Play Billing, mapas, serviços externos e plugins ainda precisam de auditoria funcional.
-- A assinatura própria não é compatível como atualização direta sobre a instalação assinada pela Play Store.
+- A assinatura própria não permite atualização direta sobre a instalação assinada pela Play Store.
 - Manter o package original significa que o app modificado não pode coexistir com o original no mesmo Android.
 
-Não anunciar como port concluído até passar pelos testes acima.
+**Status:** port em andamento; não anunciar como concluído até passar pelos testes acima.
