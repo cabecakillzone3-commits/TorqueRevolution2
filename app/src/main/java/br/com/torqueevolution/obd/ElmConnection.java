@@ -79,6 +79,15 @@ public final class ElmConnection {
         }
     }
 
+
+    /** Reads adapter identity and the protocol selected by the ELM interface. */
+    public String readAdapterInfo() {
+        String identity = command("ATI");
+        String description = command("AT@1");
+        String protocol = command("ATDPN");
+        return br.com.torqueevolution.obd.AdapterInfo.format(identity, description, protocol);
+    }
+
     /** Starts continuous monitor capture. Lines are delivered as CR/LF delimited records. */
     public synchronized boolean startMonitor(String command, MonitorListener listener) {
         if (!isConnected() || !monitoring.compareAndSet(false, true)) return false;
