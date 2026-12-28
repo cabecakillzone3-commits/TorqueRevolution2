@@ -57,19 +57,70 @@ public class MainActivity extends Activity {
     }
 
     private void buildShell() {
-        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(bg);
-        LinearLayout header = new LinearLayout(this); header.setPadding(18, 18, 18, 12); header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand = text("TORQUE EVOLUTION", 18, Color.WHITE, true); header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        connectionStatus = text("● DESCONECTADO", 11, red, true); header.addView(connectionStatus); root.addView(header);
-        pageTitle = text("INÍCIO", 13, muted, true); pageTitle.setPadding(18, 4, 18, 10); root.addView(pageTitle);
-        content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(14, 4, 14, 12);
-        ScrollView scroll = new ScrollView(this); scroll.addView(content); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        HorizontalScrollView navScroll = new HorizontalScrollView(this); navScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout nav = new LinearLayout(this); nav.setPadding(8, 8, 8, 12);
-        for (String tab : new String[]{"INÍCIO", "TEMPO REAL", "DIAGNÓSTICO", "J1939", "CAN"}) { Button b = button(tab); b.setOnClickListener(v -> navigate(tab)); nav.addView(b); }
-        navScroll.addView(nav); root.addView(navScroll); setContentView(root);
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(bg);
+        LinearLayout header = new LinearLayout(this);
+        header.setPadding(dp(20), dp(18), dp(20), dp(14));
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(Color.rgb(19, 22, 27));
+        LinearLayout brandBlock = new LinearLayout(this);
+        brandBlock.setOrientation(LinearLayout.VERTICAL);
+        TextView brand = text("TORQUE EVOLUTION", 16, Color.WHITE, true);
+        brand.setLetterSpacing(0.07f);
+        TextView edition = text("VEHICLE DIAGNOSTICS", 9, muted, true);
+        edition.setLetterSpacing(0.13f);
+        brandBlock.addView(brand);
+        brandBlock.addView(edition);
+        header.addView(brandBlock, new LinearLayout.LayoutParams(0, -2, 1));
+        connectionStatus = text("● OFFLINE", 10, red, true);
+        connectionStatus.setPadding(dp(11), dp(8), dp(11), dp(8));
+        android.graphics.drawable.GradientDrawable statusBg = new android.graphics.drawable.GradientDrawable();
+        statusBg.setColor(Color.rgb(48, 27, 31));
+        statusBg.setCornerRadius(dp(18));
+        connectionStatus.setBackground(statusBg);
+        header.addView(connectionStatus);
+        root.addView(header);
+        pageTitle = text("PAINEL", 11, muted, true);
+        pageTitle.setLetterSpacing(0.12f);
+        pageTitle.setPadding(dp(20), dp(15), dp(20), dp(7));
+        root.addView(pageTitle);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(8), dp(16), dp(18));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.addView(content);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        HorizontalScrollView navScroll = new HorizontalScrollView(this);
+        navScroll.setHorizontalScrollBarEnabled(false);
+        navScroll.setBackgroundColor(Color.rgb(19, 22, 27));
+        LinearLayout nav = new LinearLayout(this);
+        nav.setGravity(Gravity.CENTER_VERTICAL);
+        nav.setPadding(dp(10), dp(9), dp(10), dp(9));
+        for (String tab : new String[]{"INÍCIO", "TEMPO REAL", "DIAGNÓSTICO", "J1939", "CAN"}) {
+            TextView item = text(tab, 10, Color.rgb(205, 210, 218), true);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(14), dp(12), dp(14), dp(12));
+            item.setBackground(navPill("INÍCIO".equals(tab)));
+            item.setOnClickListener(v -> navigate(tab));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.setMargins(dp(3), 0, dp(3), 0);
+            nav.addView(item, lp);
+        }
+        navScroll.addView(nav);
+        root.addView(navScroll);
+        setContentView(root);
     }
 
+    private android.graphics.drawable.GradientDrawable navPill(boolean selected) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(selected ? Color.rgb(91, 30, 37) : Color.TRANSPARENT);
+        d.setCornerRadius(dp(14));
+        if (selected) d.setStroke(dp(1), red);
+        return d;
+    }
     private void navigate(String page) {
         currentPage = page; pageTitle.setText(page);
         if ("INÍCIO".equals(page)) showHome();
@@ -82,80 +133,100 @@ public class MainActivity extends Activity {
 
     private void showHome() {
         clear();
-        TextView brand = text("TORQUE", 34, Color.WHITE, true);
-        brand.setGravity(Gravity.CENTER);
-        brand.setLetterSpacing(0.08f);
-        content.addView(brand);
-        TextView subtitle = text("ENGINE MANAGEMENT · DIAGNÓSTICO E FERRAMENTAS", 9, muted, true);
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0, 0, 0, 8);
+        TextView eyebrow = text("CENTRAL DE DIAGNÓSTICO", 10, red, true);
+        eyebrow.setLetterSpacing(0.15f);
+        eyebrow.setPadding(dp(2), dp(6), 0, dp(5));
+        content.addView(eyebrow);
+        TextView heading = text("Seu veículo.\nSob controle.", 29, Color.WHITE, true);
+        heading.setLineSpacing(0, 1.02f);
+        content.addView(heading);
+        TextView subtitle = text("Monitore parâmetros, identifique falhas e acompanhe a saúde do motor.", 12, muted, false);
+        subtitle.setPadding(0, dp(8), 0, dp(17));
         content.addView(subtitle);
-        TextView profile = text("Perfil: Meu veículo   •   Toque para alterar", 11, Color.rgb(45, 170, 235), true);
-        profile.setGravity(Gravity.CENTER);
-        profile.setPadding(0, 0, 0, 12);
+        LinearLayout vehicleCard = new LinearLayout(this);
+        vehicleCard.setOrientation(LinearLayout.VERTICAL);
+        vehicleCard.setPadding(dp(17), dp(15), dp(17), dp(15));
+        vehicleCard.setBackground(roundPanel());
+        LinearLayout vehicleTop = new LinearLayout(this);
+        vehicleTop.setGravity(Gravity.CENTER_VERTICAL);
+        TextView vehicleLabel = text("VEÍCULO ATUAL", 10, muted, true);
+        vehicleLabel.setLetterSpacing(0.1f);
+        vehicleTop.addView(vehicleLabel, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView profile = text("EDITAR  ›", 10, Color.rgb(235, 85, 94), true);
+        vehicleTop.addView(profile);
         profile.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Perfil do veículo")
                 .setMessage("O perfil será associado à identificação da ECU e aos dados do veículo.")
                 .setPositiveButton("OK", null).show());
-        content.addView(profile);
-
+        vehicleCard.addView(vehicleTop);
+        TextView vehicleName = text("Meu veículo", 18, Color.WHITE, true);
+        vehicleName.setPadding(0, dp(8), 0, dp(3));
+        vehicleCard.addView(vehicleName);
+        TextView vehicleHint = text("Conecte um adaptador OBD-II para identificar a ECU.", 11, muted, false);
+        vehicleCard.addView(vehicleHint);
+        content.addView(vehicleCard, bottomParams(0, dp(14)));
+        TextView section = text("FERRAMENTAS", 10, muted, true);
+        section.setLetterSpacing(0.13f);
+        section.setPadding(dp(2), dp(5), 0, dp(9));
+        content.addView(section);
         GridLayout menu = new GridLayout(this);
-        menu.setColumnCount(3);
-        menu.setRowCount(3);
+        menu.setColumnCount(2);
         menu.setUseDefaultMargins(false);
-        menu.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
         String[][] items = {
-                {"◉", "Tempo real", "TEMPO REAL"},
-                {"?", "Ajuda", "AJUDA"},
-                {"⚙", "Plugins", "PLUGINS"},
-                {"⚠", "Códigos de falha", "DIAGNÓSTICO"},
-                {"GAUGE", "", "GAUGE"},
-                {"⌁", "Status do adaptador", "ADAPTADOR"},
-                {"⌖", "Mapa", "MAPA"},
-                {"▥", "Resultados dos testes", "RESULTADOS"},
-                {"▤", "Gráficos", "GRÁFICOS"}
+                {"◉", "Tempo real\nSensores e indicadores", "TEMPO REAL"},
+                {"⚠", "Diagnóstico\nCódigos e monitores", "DIAGNÓSTICO"},
+                {"⌁", "Adaptador\nBluetooth e Wi-Fi", "ADAPTADOR"},
+                {"▥", "Resultados\nTestes de emissões", "RESULTADOS"},
+                {"⌖", "Mapa\nPercurso e localização", "MAPA"},
+                {"▤", "Gráficos\nHistórico dos sensores", "GRÁFICOS"},
+                {"⚙", "Plugins\nExtensões do aplicativo", "PLUGINS"},
+                {"?", "Ajuda\nComo usar o aplicativo", "AJUDA"}
         };
         for (String[] item : items) {
-            View tile;
-            if ("GAUGE".equals(item[2])) tile = homeCenterGauge();
-            else tile = homeTile(item[0], item[1], item[2]);
+            View tile = homeTile(item[0], item[1], item[2]);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
                     GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f));
             lp.width = 0;
-            lp.height = dp(112);
-            lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+            lp.height = dp(106);
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4));
             menu.addView(tile, lp);
         }
         content.addView(menu, new LinearLayout.LayoutParams(-1, -2));
-
-        TextView hint = text("Conecte seu adaptador OBD-II para iniciar a leitura automática.", 11, muted, false);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(8, 12, 8, 8);
-        content.addView(hint);
+        TextView connectLabel = text("CONEXÃO DO ADAPTADOR", 10, muted, true);
+        connectLabel.setLetterSpacing(0.12f);
+        connectLabel.setPadding(dp(2), dp(14), 0, dp(8));
+        content.addView(connectLabel);
         LinearLayout connectRow = new LinearLayout(this);
-        connectRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button bt = button("BLUETOOTH"); bt.setOnClickListener(v -> chooseBluetooth());
-        Button wifi = button("WI-FI"); wifi.setOnClickListener(v -> wifiDialog());
+        Button bt = button("BLUETOOTH");
+        bt.setOnClickListener(v -> chooseBluetooth());
+        Button wifi = button("WI-FI");
+        wifi.setOnClickListener(v -> wifiDialog());
         connectRow.addView(bt, new LinearLayout.LayoutParams(0, -2, 1));
-        connectRow.addView(wifi, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams wifiLp = new LinearLayout.LayoutParams(0, -2, 1);
+        wifiLp.leftMargin = dp(8);
+        connectRow.addView(wifi, wifiLp);
         content.addView(connectRow);
     }
-
     private View homeTile(String symbol, String label, String action) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(3), dp(5), dp(3), dp(5));
-        TextView icon = text(symbol, 29, "⚠".equals(symbol) ? Color.rgb(238,190,35) :
-                ("?".equals(symbol) ? Color.rgb(40,175,225) : Color.rgb(75,205,130)), true);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(14), dp(12), dp(12), dp(12));
+        tile.setBackground(roundPanel());
+        TextView icon = text(symbol, 23, "⚠".equals(symbol) ? Color.rgb(245, 184, 72) : red, true);
         icon.setGravity(Gravity.CENTER);
-        tile.addView(icon);
-        TextView caption = text(label, 10, Color.WHITE, true);
-        caption.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable iconBg = new android.graphics.drawable.GradientDrawable();
+        iconBg.setColor(Color.rgb(49, 29, 34));
+        iconBg.setCornerRadius(dp(12));
+        icon.setBackground(iconBg);
+        tile.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        TextView caption = text(label, 11, Color.WHITE, true);
+        caption.setGravity(Gravity.CENTER_VERTICAL);
+        caption.setLineSpacing(dp(2), 1.0f);
+        caption.setPadding(0, dp(8), 0, 0);
         tile.addView(caption);
         tile.setOnClickListener(v -> openHomeAction(action));
         return tile;
     }
-
     private View homeCenterGauge() {
         LinearLayout holder = new LinearLayout(this);
         holder.setGravity(Gravity.CENTER);
@@ -401,7 +472,8 @@ public class MainActivity extends Activity {
     private void cardTitle(String s) { TextView t = text(s, 14, Color.WHITE, true); t.setPadding(4, 12, 4, 10); content.addView(t); }
     private void addOutput(String s) { TextView t = text(s, 12, Color.rgb(210,215,222), false); t.setPadding(14, 14, 14, 14); t.setBackground(roundPanel()); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.bottomMargin = 10; content.addView(t, p); }
     private TextView text(String s, int size, int color, boolean bold) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return t; }
-    private Button button(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(11); b.setTextColor(Color.WHITE); b.setAllCaps(false); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(panel)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.bottomMargin = 8; b.setLayoutParams(p); return b; }
+    private LinearLayout.LayoutParams bottomParams(int top, int bottom) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = top; p.bottomMargin = bottom; return p; }
+    private Button button(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(11); b.setTextColor(Color.WHITE); b.setAllCaps(false); b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setPadding(dp(14), dp(10), dp(14), dp(10)); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 34, 39))); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.bottomMargin = 8; b.setLayoutParams(p); return b; }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) { super.onRequestPermissionsResult(requestCode, permissions, results); if (requestCode == 44 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) chooseBluetooth(); else toast("Permissão Bluetooth necessária."); }
     @Override protected void onDestroy() { livePolling.set(false); if (connection != null) { connection.stopMonitor(); connection.close(); } super.onDestroy(); }
