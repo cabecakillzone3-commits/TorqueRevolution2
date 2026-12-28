@@ -1,4 +1,5 @@
 import br.com.torqueevolution.obd.ObdResponseParser;
+import br.com.torqueevolution.obd.DtcCatalog;
 import br.com.torqueevolution.data.J1939FrameParser;
 public class ParserSmokeTest {
   public static void main(String[] args) {
@@ -26,6 +27,8 @@ public class ParserSmokeTest {
     var pending = ObdResponseParser.parseDtcs("47 01 01 00 00");
     if (pending.size()!=1 || !"P0101".equals(pending.get(0))) throw new AssertionError("Pending DTC parse failed: "+pending);
     if (!ObdResponseParser.parsePidResponse("NO DATA").isEmpty()) throw new AssertionError("Invalid response must not create readings");
+    if (!DtcCatalog.describe("P0420").contains("catalisador")) throw new AssertionError("DTC description missing");
+    if (!DtcCatalog.describe("U0100").contains("Comunicação")) throw new AssertionError("Generic DTC fallback missing");
     System.out.println("OK: OBD RPM, speed, coolant, MAF, fuel, stored/pending DTC, supported PIDs, readiness, multi-ECU and J1939 frame parsers");
   }
 }
