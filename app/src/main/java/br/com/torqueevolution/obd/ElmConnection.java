@@ -45,7 +45,7 @@ public final class ElmConnection {
     private void initialize() {
         command("ATZ"); command("ATE0"); command("ATL0"); command("ATS1"); command("ATH1"); command("ATSP0");
     }
-    public boolean isConnected() { return (bluetoothSocket != null && bluetoothSocket.isConnected() && !bluetoothSocket.isClosed()) || (wifiSocket != null && wifiSocket.isConnected() && !wifiSocket.isClosed() && !wifiSocket.isInputShutdown() && !wifiSocket.isOutputShutdown()); }
+    public boolean isConnected() { return (bluetoothSocket != null && bluetoothSocket.isConnected()) || (wifiSocket != null && wifiSocket.isConnected() && !wifiSocket.isClosed() && !wifiSocket.isInputShutdown() && !wifiSocket.isOutputShutdown()); }
 
     /** Bounded request/response command. Do not use for continuous ATMA capture. */
     public String command(String command) {
