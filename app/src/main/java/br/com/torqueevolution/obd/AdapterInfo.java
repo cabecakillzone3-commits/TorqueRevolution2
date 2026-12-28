@@ -7,8 +7,9 @@ public final class AdapterInfo {
     private AdapterInfo() {}
     public static String protocolName(String response) {
         if (response == null) return "Não informado";
-        String value = response.trim().toUpperCase(Locale.ROOT).replaceAll("[^0-9A-F]", "");
-        if (value.length() < 1) return "Não informado";
+        String value = response.trim().toUpperCase(Locale.ROOT);
+        // ATDPN returns a protocol digit/letter, optionally prefixed by A for automatic selection.
+        if (!value.matches("A?[0-9A-C]")) return "Desconhecido (" + response.trim() + ")";
         char code = value.charAt(value.length() - 1);
         switch (code) {
             case '0': return "Automático (protocolo detectado pela ECU)";
