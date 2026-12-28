@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private final AtomicBoolean livePolling = new AtomicBoolean(false);
     private TextView liveOutput;
     private final Map<Integer, LiveGaugeView> liveGauges = new HashMap<>();
+    private final Map<String, TextView> navItems = new HashMap<>();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -103,8 +104,9 @@ public class MainActivity extends Activity {
         for (String tab : new String[]{"INÍCIO", "TEMPO REAL", "DIAGNÓSTICO", "CODING", "J1939", "CAN"}) {
             TextView item = text(tab, 10, Color.rgb(205, 210, 218), true);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(dp(14), dp(12), dp(14), dp(12));
+            item.setPadding(dp(15), dp(11), dp(15), dp(11));
             item.setBackground(navPill("INÍCIO".equals(tab)));
+            navItems.put(tab, item);
             item.setOnClickListener(v -> navigate(tab));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.setMargins(dp(3), 0, dp(3), 0);
@@ -117,13 +119,18 @@ public class MainActivity extends Activity {
 
     private android.graphics.drawable.GradientDrawable navPill(boolean selected) {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setColor(selected ? Color.rgb(91, 30, 37) : Color.TRANSPARENT);
-        d.setCornerRadius(dp(14));
-        if (selected) d.setStroke(dp(1), red);
+        d.setColor(selected ? Color.rgb(132, 35, 45) : Color.TRANSPARENT);
+        d.setCornerRadius(dp(12));
+        if (selected) d.setStroke(dp(1), Color.rgb(235, 85, 94));
         return d;
     }
     private void navigate(String page) {
         currentPage = page; pageTitle.setText(page);
+        for (Map.Entry<String, TextView> entry : navItems.entrySet()) {
+            boolean selected = entry.getKey().equals(page);
+            entry.getValue().setBackground(navPill(selected));
+            entry.getValue().setTextColor(selected ? Color.WHITE : muted);
+        }
         if ("INÍCIO".equals(page)) showHome();
         else if ("TEMPO REAL".equals(page)) showDashboard();
         else if ("DIAGNÓSTICO".equals(page)) showDiagnostics();
@@ -350,7 +357,13 @@ public class MainActivity extends Activity {
         }
     }
     private float sp(float value) { return value * getResources().getDisplayMetrics().scaledDensity; }
-    private android.graphics.drawable.GradientDrawable roundPanel() { android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(); d.setColor(panel); d.setCornerRadius(18); return d; }
+    private android.graphics.drawable.GradientDrawable roundPanel() {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(panel);
+        d.setCornerRadius(dp(18));
+        d.setStroke(dp(1), Color.rgb(48, 53, 62));
+        return d;
+    }
 
     private void showCoding() {
         clear();
@@ -536,11 +549,45 @@ public class MainActivity extends Activity {
 
     private void runCommand(String cmd, String label) { new Thread(() -> { String result = connection.command(cmd); runOnUiThread(() -> addOutput(label + ":\n" + result)); }).start(); }
     private void setConnected(boolean ok) { connectionStatus.setText(ok ? "● CONECTADO" : "● DESCONECTADO"); connectionStatus.setTextColor(ok ? Color.rgb(70, 210, 130) : red); }
-    private void cardTitle(String s) { TextView t = text(s, 14, Color.WHITE, true); t.setPadding(4, 12, 4, 10); content.addView(t); }
-    private void addOutput(String s) { TextView t = text(s, 12, Color.rgb(210,215,222), false); t.setPadding(14, 14, 14, 14); t.setBackground(roundPanel()); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.bottomMargin = 10; content.addView(t, p); }
+    private void cardTitle(String s) {
+        TextView t = text(s, 17, Color.WHITE, true);
+        t.setLetterSpacing(0.01f);
+        t.setPadding(dp(2), dp(10), dp(2), dp(14));
+        content.addView(t);
+    }
+    private void addOutput(String s) {
+        TextView t = text(s, 13, Color.rgb(218, 223, 231), false);
+        t.setLineSpacing(dp(3), 1.0f);
+        t.setPadding(dp(16), dp(15), dp(16), dp(15));
+        t.setBackground(roundPanel());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = dp(10);
+        content.addView(t, p);
+    }
     private TextView text(String s, int size, int color, boolean bold) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return t; }
     private LinearLayout.LayoutParams bottomParams(int top, int bottom) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = top; p.bottomMargin = bottom; return p; }
-    private Button button(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(11); b.setTextColor(Color.WHITE); b.setAllCaps(false); b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setPadding(dp(14), dp(10), dp(14), dp(10)); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 34, 39))); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.bottomMargin = 8; b.setLayoutParams(p); return b; }
+    private Button button(String s) {
+        Button b = new Button(this);
+        b.setText(s);
+        b.setTextSize(12);
+        b.setTextColor(Color.WHITE);
+        b.setAllCaps(false);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setLetterSpacing(0.015f);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(50));
+        b.setPadding(dp(16), dp(12), dp(16), dp(12));
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(Color.rgb(115, 34, 44));
+        shape.setCornerRadius(dp(14));
+        shape.setStroke(dp(1), Color.rgb(157, 55, 65));
+        b.setBackground(shape);
+        b.setElevation(dp(2));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = dp(10);
+        b.setLayoutParams(p);
+        return b;
+    }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) { super.onRequestPermissionsResult(requestCode, permissions, results); if (requestCode == 44 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) chooseBluetooth(); else toast("Permissão Bluetooth necessária."); }
     @Override protected void onDestroy() { livePolling.set(false); if (connection != null) { connection.stopMonitor(); connection.close(); } super.onDestroy(); }
