@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.pm.PackageManager;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -49,6 +50,8 @@ public class MainActivity extends Activity {
     private TextView liveOutput;
     private final Map<Integer, LiveGaugeView> liveGauges = new HashMap<>();
     private final Map<String, TextView> navItems = new HashMap<>();
+    private LinearLayout gaugeGrid;
+    private final List<Integer> dashboardPids = new ArrayList<>();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -286,23 +289,25 @@ public class MainActivity extends Activity {
         TextView state = text(connection.isConnected() ? "● ADAPTADOR CONECTADO" : "● AGUARDANDO ADAPTADOR", 10,
                 connection.isConnected() ? Color.rgb(91, 205, 133) : Color.rgb(235, 174, 76), true);
         status.addView(state, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView protocol = text("OBD-II", 10, muted, true);
-        status.addView(protocol);
+        status.addView(text("OBD-II", 10, muted, true));
         content.addView(status, bottomParams(0, dp(12)));
 
-        LinearLayout row1 = new LinearLayout(this);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        row1.setGravity(Gravity.CENTER);
-        row1.addView(gauge("RPM", "—", "rpm"), new LinearLayout.LayoutParams(0, dp(188), 1));
-        row1.addView(gauge("VELOCIDADE", "—", "km/h"), new LinearLayout.LayoutParams(0, dp(188), 1));
-        content.addView(row1);
-        LinearLayout row2 = new LinearLayout(this);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
-        row2.setGravity(Gravity.CENTER);
-        row2.addView(gauge("TEMP. MOTOR", "—", "°C"), new LinearLayout.LayoutParams(0, dp(188), 1));
-        row2.addView(gauge("TENSÃO", "—", "V"), new LinearLayout.LayoutParams(0, dp(188), 1));
-        content.addView(row2);
+        gaugeGrid = new LinearLayout(this);
+        gaugeGrid.setOrientation(LinearLayout.VERTICAL);
+        content.addView(gaugeGrid);
+        SharedPreferences prefs = getSharedPreferences("dashboard", MODE_PRIVATE);
+        String saved = prefs.getString("pids", "12,13,5,66");
+        dashboardPids.clear();
+        for (String token : saved.split(",")) {
+            try { int pid = Integer.parseInt(token.trim()); if (pid >= 0 && pid <= 255 && !dashboardPids.contains(pid)) dashboardPids.add(pid); }
+            catch (Exception ignored) {}
+        }
+        if (dashboardPids.isEmpty()) { dashboardPids.add(12); dashboardPids.add(13); dashboardPids.add(5); dashboardPids.add(66); }
+        rebuildGaugeGrid();
 
+        Button add = button("+ ADICIONAR INSTRUMENTO");
+        add.setOnClickListener(v -> showGaugePicker());
+        content.addView(add);
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         Button connect = button("CONECTAR");
@@ -319,6 +324,69 @@ public class MainActivity extends Activity {
         liveOutput.setPadding(dp(14), dp(13), dp(14), dp(13));
         liveOutput.setBackground(roundPanel());
         content.addView(liveOutput);
+    }
+
+    private void rebuildGaugeGrid() {
+        if (gaugeGrid == null) return;
+        gaugeGrid.removeAllViews();
+        liveGauges.clear();
+        for (int i = 0; i < dashboardPids.size(); i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            int first = dashboardPids.get(i);
+            row.addView(gaugeForPid(first), new LinearLayout.LayoutParams(0, dp(188), 1));
+            if (i + 1 < dashboardPids.size())
+                row.addView(gaugeForPid(dashboardPids.get(i + 1)), new LinearLayout.LayoutParams(0, dp(188), 1));
+            else row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(188), 1));
+            gaugeGrid.addView(row);
+        }
+    }
+
+    private View gaugeForPid(int pid) {
+        String[] names = {"Carga calculada","Temperatura do motor","RPM","Velocidade","Avanço da ignição","Fluxo de ar","Posição do acelerador","Tensão do módulo"};
+        int[] ids = {0x04,0x05,0x0C,0x0D,0x0E,0x10,0x11,0x42};
+        String[] units = {"%","°C","rpm","km/h","°","g/s","%","V"};
+        float[] max = {100,150,8000,240,64,655,100,18};
+        for (int i=0;i<ids.length;i++) if(ids[i]==pid) {
+            LiveGaugeView view = new LiveGaugeView(names[i], "—", units[i], max[i]);
+            liveGauges.put(pid, view);
+            view.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(this).setTitle(names[i]).setItems(new String[]{"Remover instrumento"}, (d,w) -> {
+                    dashboardPids.remove(Integer.valueOf(pid));
+                    getSharedPreferences("dashboard", MODE_PRIVATE).edit().putString("pids", joinPids()).apply();
+                    rebuildGaugeGrid();
+                }).show();
+                return true;
+            });
+            return view;
+        }
+        LiveGaugeView fallback = new LiveGaugeView("PID " + String.format(java.util.Locale.US,"%02X",pid), "—", "raw", 255);
+        liveGauges.put(pid, fallback);
+        return fallback;
+    }
+
+    private String joinPids() {
+        StringBuilder value = new StringBuilder();
+        for (int pid : dashboardPids) { if (value.length()>0) value.append(','); value.append(pid); }
+        return value.toString();
+    }
+
+    private void showGaugePicker() {
+        String[] labels = {"Carga calculada (%)","Temperatura do motor (°C)","RPM","Velocidade (km/h)","Avanço da ignição (°)","Fluxo de ar (g/s)","Posição do acelerador (%)","Tensão do módulo (V)"};
+        int[] pids = {0x04,0x05,0x0C,0x0D,0x0E,0x10,0x11,0x42};
+        boolean[] checked = new boolean[pids.length];
+        for(int i=0;i<pids.length;i++) checked[i]=dashboardPids.contains(pids[i]);
+        new AlertDialog.Builder(this).setTitle("Adicionar instrumentos")
+                .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
+                    int pid=pids[which];
+                    if(isChecked && !dashboardPids.contains(pid)) dashboardPids.add(pid);
+                    else if(!isChecked) dashboardPids.remove(Integer.valueOf(pid));
+                })
+                .setNegativeButton("CANCELAR", null)
+                .setPositiveButton("APLICAR", (dialog,which) -> {
+                    getSharedPreferences("dashboard", MODE_PRIVATE).edit().putString("pids",joinPids()).apply();
+                    rebuildGaugeGrid();
+                }).show();
     }
 
     private void showGraphs() {
@@ -348,15 +416,6 @@ public class MainActivity extends Activity {
     }
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
-    private View gauge(String label, String value, String unit) {
-        int pid = "RPM".equals(label) ? 0x0C : "VELOCIDADE".equals(label) ? 0x0D :
-                "TEMP. MOTOR".equals(label) ? 0x05 : "TENSÃO".equals(label) ? 0x42 : -1;
-        float max = "RPM".equals(label) ? 8000f : "VELOCIDADE".equals(label) ? 240f :
-                "TEMP. MOTOR".equals(label) ? 150f : 18f;
-        LiveGaugeView view = new LiveGaugeView(label, value, unit, max);
-        if (pid >= 0) liveGauges.put(pid, view);
-        return view;
-    }
 
     private void updateGauge(ObdResponseParser.Reading reading) {
         LiveGaugeView target = liveGauges.get(reading.pid);
