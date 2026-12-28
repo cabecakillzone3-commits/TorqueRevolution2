@@ -18,7 +18,7 @@ public class ParserSmokeTest {
     if (frame==null || frame.pgn!=61444 || frame.sourceAddress!=0 || !"FFFFFF6813FFFFFF".equals(frame.payload)) throw new AssertionError("J1939 frame parse failed: "+(frame==null?"null":frame.pgn+" "+frame.payload));
     var supported = ObdResponseParser.parseSupportedPids("7E8 06 41 00 BE 1F A8 13");
     if (supported.isEmpty() || !supported.contains(0x0C)) throw new AssertionError("Supported PID bitmap parse failed: "+supported);
-    if (!ObdResponseParser.parseSupportedPids("7E8 03 41 00 BE 1F\\n7E9 03 A8 13").isEmpty())
+    if (!ObdResponseParser.parseSupportedPids("7E8 03 41 00 BE 1F\n7E9 03 A8 13").isEmpty())
       throw new AssertionError("Supported PID bitmap must not be assembled across ECU lines");
     if (!ObdResponseParser.parseSupportedPids("7E8 03 41 21 BE 1F A8 13").isEmpty())
       throw new AssertionError("Unsupported bitmap base must be rejected");
