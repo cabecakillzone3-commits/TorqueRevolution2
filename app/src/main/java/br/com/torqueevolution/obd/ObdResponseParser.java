@@ -147,6 +147,26 @@ public final class ObdResponseParser {
         return result;
     }
 
+    /** Parses a single-frame Mode 09 PID 02 VIN response (49 02 01 + 17 ASCII bytes). */
+    public static String parseVin(String response) {
+        if (response == null) return "";
+        String hex = response.toUpperCase(Locale.ROOT).replaceAll("[^0-9A-F]", "");
+        int at = hex.indexOf("4902");
+        if (at < 0 || at + 40 > hex.length()) return "";
+        try {
+            int frame = Integer.parseInt(hex.substring(at + 4, at + 6), 16);
+            if (frame != 1) return "";
+            StringBuilder vin = new StringBuilder(17);
+            for (int i = 0; i < 17; i++) {
+                int value = Integer.parseInt(hex.substring(at + 6 + i * 2, at + 8 + i * 2), 16);
+                if (value < 0x20 || value > 0x7E) return "";
+                vin.append((char) value);
+            }
+            String result = vin.toString();
+            return result.matches("[A-HJ-NPR-Z0-9]{17}") ? result : "";
+        } catch (RuntimeException ex) { return ""; }
+    }
+
     /** Parses Mode 01 PID 01 and reports each supported readiness monitor. */
     public static String parseReadiness(String response) {
         if (response == null) return "Sem resposta da ECU para PID 01.";
