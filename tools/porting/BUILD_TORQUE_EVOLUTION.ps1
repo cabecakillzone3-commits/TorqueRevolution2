@@ -1,59 +1,52 @@
 [CmdletBinding()]
 param(
-    [string]$ApktoolJar = "",
-    [string]$AndroidBuildTools = "",
+    [Parameter(Mandatory=$true)][string]$ProjectDir,
+    [Parameter(Mandatory=$true)][string]$ApktoolJar,
+    [Parameter(Mandatory=$true)][string]$AndroidBuildTools,
     [string]$OutputDir = ""
 )
 $ErrorActionPreference = "Stop"
-$ProjectRoot = Split-Path -Parent $PSScriptRoot
-if ([string]::IsNullOrWhiteSpace($OutputDir)) { $OutputDir = Join-Path $ProjectRoot "build-torque-evolution" }
-New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
-if ([string]::IsNullOrWhiteSpace($ApktoolJar)) {
-    $candidate = Join-Path $ProjectRoot "apktool.jar"
-    if (Test-Path $candidate) { $ApktoolJar = $candidate }
+function Require-Path([string]$Path,[string]$Label) {
+    if (-not (Test-Path -LiteralPath $Path)) { throw "$Label não encontrado: $Path" }
 }
-if (-not (Test-Path $ApktoolJar)) { throw "Apktool JAR não encontrado. Informe -ApktoolJar." }
-if ([string]::IsNullOrWhiteSpace($AndroidBuildTools)) {
-    $sdk = $env:ANDROID_SDK_ROOT
-    if ([string]::IsNullOrWhiteSpace($sdk)) { $sdk = $env:ANDROID_HOME }
-    if ($sdk) {
-        $bt = Join-Path $sdk "build-tools"
-        if (Test-Path $bt) {
-            $latest = Get-ChildItem $bt -Directory | Sort-Object Name -Descending | Select-Object -First 1
-            if ($latest) { $AndroidBuildTools = $latest.FullName }
-        }
-    }
-}
+Require-Path $ProjectDir "Pasta decodificada do Torque Pro"
+Require-Path (Join-Path $ProjectDir "apktool.yml") "apktool.yml"
+Require-Path (Join-Path $ProjectDir "AndroidManifest.xml") "AndroidManifest.xml"
+Require-Path $ApktoolJar "Apktool JAR"
+Require-Path $AndroidBuildTools "Android SDK Build-Tools"
 $zipalign = Join-Path $AndroidBuildTools "zipalign.exe"
 $apksigner = Join-Path $AndroidBuildTools "apksigner.bat"
 if (-not (Test-Path $apksigner)) { $apksigner = Join-Path $AndroidBuildTools "apksigner.exe" }
-if (-not (Test-Path $zipalign)) { throw "zipalign.exe não encontrado; informe -AndroidBuildTools." }
-if (-not (Test-Path $apksigner)) { throw "apksigner não encontrado; informe -AndroidBuildTools." }
+Require-Path $zipalign "zipalign"
+Require-Path $apksigner "apksigner"
+if (-not (Get-Command java -ErrorAction SilentlyContinue)) { throw "Java/JDK não encontrado no PATH." }
+if (-not (Get-Command keytool -ErrorAction SilentlyContinue)) { throw "keytool não encontrado no PATH." }
+if ([string]::IsNullOrWhiteSpace($OutputDir)) { $OutputDir = Join-Path (Split-Path -Parent $ProjectDir) "build-torque-evolution" }
+New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 $unsigned = Join-Path $OutputDir "TorqueEvolution-unsigned.apk"
 $aligned = Join-Path $OutputDir "TorqueEvolution-aligned.apk"
 $signed = Join-Path $OutputDir "TorqueEvolution.apk"
 $keystore = Join-Path $OutputDir "torque-evolution-local.jks"
-$alias = "torqueevolution"
-Write-Host "[1/5] Reconstruindo APK..."
-Push-Location $ProjectRoot
-try {
-    & java -jar $ApktoolJar b $ProjectRoot -o $unsigned
-    if ($LASTEXITCODE -ne 0) { throw "Apktool falhou: $LASTEXITCODE" }
-} finally { Pop-Location }
-Write-Host "[2/5] Alinhando APK..."
-& $zipalign -f -p 4 $unsigned $aligned
-if ($LASTEXITCODE -ne 0) { throw "zipalign falhou: $LASTEXITCODE" }
+$secure = Read-Host "Digite uma senha forte para a keystore (mínimo 12 caracteres)" -AsSecureString
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try { $password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+if ($password.Length -lt 12) { throw "Use uma senha com pelo menos 12 caracteres." }
 if (-not (Test-Path $keystore)) {
-    Write-Host "[3/5] Criando chave local..."
-    & keytool -genkeypair -v -keystore $keystore -alias $alias -keyalg RSA -keysize 2048 -validity 10000 -storepass "changeit" -keypass "changeit" -dname "CN=Torque Evolution, OU=Local Build, O=Torque Evolution, L=Brazil, ST=SC, C=BR"
-    if ($LASTEXITCODE -ne 0) { throw "keytool falhou: $LASTEXITCODE" }
-    Write-Warning "Chave criada com senha local padrão changeit. Proteja e substitua antes de distribuir."
-} else { Write-Host "[3/5] Reutilizando chave local." }
-Write-Host "[4/5] Assinando APK..."
-& $apksigner sign --ks $keystore --ks-key-alias $alias --ks-pass pass:changeit --key-pass pass:changeit --out $signed $aligned
-if ($LASTEXITCODE -ne 0) { throw "apksigner falhou: $LASTEXITCODE" }
-Write-Host "[5/5] Verificando assinatura..."
-& $apksigner verify --verbose $signed
-if ($LASTEXITCODE -ne 0) { throw "Verificação de assinatura falhou." }
-Write-Host "APK criado: $signed"
-Write-Warning "O pacote permanece org.prowl.torque. A assinatura local não permite atualização sobre a versão da Play Store e a licença Play pode não aceitar o APK modificado."
+    & keytool -genkeypair -v -keystore $keystore -alias torqueevolution -keyalg RSA -keysize 3072 -validity 10000 -storepass $password -keypass $password -dname "CN=Torque Evolution, OU=Android, O=Torque Evolution, L=Brazil, ST=SC, C=BR"
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao criar keystore." }
+}
+Write-Host "[1/4] Reconstruindo o APK..."
+& java -jar $ApktoolJar b $ProjectDir -o $unsigned
+if ($LASTEXITCODE -ne 0) { throw "Apktool falhou ($LASTEXITCODE)." }
+Write-Host "[2/4] Aplicando zipalign..."
+& $zipalign -f -p 4 $unsigned $aligned
+if ($LASTEXITCODE -ne 0) { throw "zipalign falhou ($LASTEXITCODE)." }
+Write-Host "[3/4] Assinando APK..."
+& $apksigner sign --ks $keystore --ks-key-alias torqueevolution --ks-pass "pass:$password" --key-pass "pass:$password" --out $signed $aligned
+if ($LASTEXITCODE -ne 0) { throw "apksigner falhou ($LASTEXITCODE)." }
+Write-Host "[4/4] Validando assinatura..."
+& $apksigner verify --verbose --print-certs $signed
+if ($LASTEXITCODE -ne 0) { throw "A verificação da assinatura falhou." }
+Write-Host "APK reconstruído e assinatura verificada: $signed"
+Write-Warning "A assinatura local não permite atualizar a versão instalada pela Play Store. Guarde a keystore e a senha."
