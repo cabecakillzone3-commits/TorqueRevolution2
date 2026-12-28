@@ -26,6 +26,10 @@ public class ParserSmokeTest {
     if (mafBoth.size()!=1 || !"1".equals(mafBoth.get(0).value) || !mafBoth.get(0).unit.contains("Sensor B: 2.00")) throw new AssertionError("MAF PID 66 four-byte parse failed: "+mafBoth);
     var oxygen = ObdResponseParser.parsePidResponse("7E8 04 41 14 64 80");
     if (oxygen.size()!=1 || !"0.50".equals(oxygen.get(0).value) || !oxygen.get(0).unit.contains("Correção curta: 0.00%")) throw new AssertionError("Oxygen sensor PID parse failed: "+oxygen);
+    if (!ObdResponseParser.parsePidResponse("7E8 03 41 12 01").isEmpty()) throw new AssertionError("Bitfield PID 12 must not be exposed as a scalar reading");
+    if (!ObdResponseParser.parsePidResponse("7E8 03 41 13 FF").isEmpty()) throw new AssertionError("Bitfield PID 13 must not be exposed as a scalar reading");
+    if (!ObdResponseParser.parsePidResponse("7E8 03 41 1D FF").isEmpty()) throw new AssertionError("Bitfield PID 1D must not be exposed as a scalar reading");
+    if (!ObdResponseParser.parsePidResponse("7E8 03 41 67 50").isEmpty() || !ObdResponseParser.parsePidResponse("7E8 03 41 68 50").isEmpty()) throw new AssertionError("Multi-sensor PIDs 67/68 must not be parsed as single-byte scalar readings");
     var fuel = ObdResponseParser.parsePidResponse("7E8 03 41 2F 80");
     if (fuel.size()!=1 || !"50.20".equals(fuel.get(0).value)) throw new AssertionError("Fuel level PID failed");
     var pending = ObdResponseParser.parseDtcs("47 01 01 00 00");
