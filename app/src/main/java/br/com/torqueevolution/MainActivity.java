@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setGravity(Gravity.CENTER_VERTICAL);
         nav.setPadding(dp(10), dp(9), dp(10), dp(9));
-        for (String tab : new String[]{"INÍCIO", "TEMPO REAL", "DIAGNÓSTICO", "J1939", "CAN"}) {
+        for (String tab : new String[]{"INÍCIO", "TEMPO REAL", "DIAGNÓSTICO", "CODING", "J1939", "CAN"}) {
             TextView item = text(tab, 10, Color.rgb(205, 210, 218), true);
             item.setGravity(Gravity.CENTER);
             item.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -127,6 +127,7 @@ public class MainActivity extends Activity {
         if ("INÍCIO".equals(page)) showHome();
         else if ("TEMPO REAL".equals(page)) showDashboard();
         else if ("DIAGNÓSTICO".equals(page)) showDiagnostics();
+        else if ("CODING".equals(page)) showCoding();
         else if ("J1939".equals(page)) showJ1939();
         else showCan();
     }
@@ -180,6 +181,7 @@ public class MainActivity extends Activity {
                 {"⌖", "Mapa\nPercurso e localização", "MAPA"},
                 {"▤", "Gráficos\nHistórico dos sensores", "GRÁFICOS"},
                 {"⚙", "Plugins\nExtensões do aplicativo", "PLUGINS"},
+                {"⌘", "Coding\nPersonalização de módulos", "CODING"},
                 {"?", "Ajuda\nComo usar o aplicativo", "AJUDA"}
         };
         for (String[] item : items) {
@@ -247,6 +249,7 @@ public class MainActivity extends Activity {
         switch (action) {
             case "TEMPO REAL": navigate("TEMPO REAL"); break;
             case "DIAGNÓSTICO": navigate("DIAGNÓSTICO"); break;
+            case "CODING": navigate("CODING"); break;
             case "ADAPTADOR":
                 new AlertDialog.Builder(this).setTitle("Status do adaptador")
                         .setMessage(connection.isConnected() ? "Adaptador conectado." : "Nenhum adaptador conectado.")
@@ -348,6 +351,22 @@ public class MainActivity extends Activity {
     }
     private float sp(float value) { return value * getResources().getDisplayMetrics().scaledDensity; }
     private android.graphics.drawable.GradientDrawable roundPanel() { android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(); d.setColor(panel); d.setCornerRadius(18); return d; }
+
+    private void showCoding() {
+        clear();
+        cardTitle("ECU CODING / PERSONALIZAÇÃO");
+        addOutput("Identifique o veículo e as unidades eletrônicas antes de exibir qualquer codificação. As funções dependem do fabricante, plataforma, ano, versão do módulo e adaptador.");
+        addOutput("CATEGORIAS PREVISTAS");
+        addOutput("• Iluminação e sinalização\n• Conforto, travas e vidros\n• Painel, avisos e instrumentos\n• Assistências e comportamento do veículo\n• Bateria, manutenção e adaptações\n• Configurações específicas de módulos");
+        addOutput("REFERÊNCIAS DE COMPATIBILIDADE: VAG (MQB, PQ26 e MLB-EVO), Toyota/Lexus CAN, Renault/Dacia selecionados e funções de serviço Hyundai/Kia, GM e outros conforme ECU. Isso não significa que todos os modelos ou módulos sejam compatíveis.");
+        addOutput("PROTEÇÃO: nesta versão, o Coding é apenas informativo. Nenhum comando de gravação será enviado. A implementação de escrita exigirá leitura da configuração original, identificação inequívoca da ECU, validação de compatibilidade, backup e confirmação explícita.");
+        Button identify = button("IDENTIFICAR VEÍCULO (VIN)");
+        identify.setOnClickListener(v -> runVinIdentification());
+        content.addView(identify);
+        Button back = button("VOLTAR AO INÍCIO");
+        back.setOnClickListener(v -> navigate("INÍCIO"));
+        content.addView(back);
+    }
 
     private void showDiagnostics() {
         clear(); cardTitle("DIAGNÓSTICO OBD-II");
