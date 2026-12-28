@@ -440,7 +440,7 @@ public class MainActivity extends Activity {
             Set<BluetoothDevice> bonded = adapter.getBondedDevices(); List<BluetoothDevice> devices = new ArrayList<>(); List<String> labels = new ArrayList<>();
             for (BluetoothDevice d : bonded) { devices.add(d); labels.add(d.getName() + "\n" + d.getAddress()); }
             if (devices.isEmpty()) { toast("Nenhum dispositivo pareado. Pareie o ELM327 nas configurações do Android."); return; }
-            new AlertDialog.Builder(this).setTitle("Selecione o adaptador pareado").setItems(labels.toArray(new String[0]), (dialog, which) -> new Thread(() -> { boolean ok = connection.connectBluetooth(devices.get(which)); runOnUiThread(() -> { setConnected(ok); if (ok) { toast("Bluetooth conectado — leitura automática iniciada"); startLivePolling(); } else toast("Falha na conexão Bluetooth"); }); }).start()).show();
+            new AlertDialog.Builder(this).setTitle("Selecione o adaptador pareado").setItems(labels.toArray(new String[0]), (dialog, which) -> new Thread(() -> { boolean ok = connection.connectBluetooth(devices.get(which)); String adapterInfo = ok ? connection.readAdapterInfo() : ""; runOnUiThread(() -> { setConnected(ok); if (ok) { addOutput(adapterInfo); toast("Bluetooth conectado — adaptador identificado"); startLivePolling(); } else toast("Falha na conexão Bluetooth"); }); }).start()).show();
         } catch (SecurityException e) { toast("Permissão Bluetooth não concedida."); }
     }
     private void wifiDialog() {
@@ -453,7 +453,7 @@ public class MainActivity extends Activity {
             try { portValue = Integer.parseInt(port.getText().toString().trim()); }
             catch (NumberFormatException ex) { toast("Informe uma porta TCP válida."); return; }
             if (hostValue.isEmpty() || portValue < 1 || portValue > 65535) { toast("IP/host e porta são obrigatórios. Porta válida: 1–65535."); return; }
-            new Thread(() -> { boolean ok = connection.connectWifi(hostValue, portValue); runOnUiThread(() -> { setConnected(ok); if (ok) { toast("Wi-Fi conectado — leitura automática iniciada"); startLivePolling(); } else toast("Falha na conexão Wi-Fi. Confira IP, porta e rede do adaptador."); }); }).start();
+            new Thread(() -> { boolean ok = connection.connectWifi(hostValue, portValue); String adapterInfo = ok ? connection.readAdapterInfo() : ""; runOnUiThread(() -> { setConnected(ok); if (ok) { addOutput(adapterInfo); toast("Wi-Fi conectado — adaptador identificado"); startLivePolling(); } else toast("Falha na conexão Wi-Fi. Confira IP, porta e rede do adaptador."); }); }).start();
         }).show();
     }
 
