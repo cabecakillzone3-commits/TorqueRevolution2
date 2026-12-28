@@ -44,6 +44,8 @@ public class ParserSmokeTest {
     if (!ObdResponseParser.parsePidResponse("7E8 03 41 67 50").isEmpty() || !ObdResponseParser.parsePidResponse("7E8 03 41 68 50").isEmpty()) throw new AssertionError("Multi-sensor PIDs 67/68 must not be parsed as single-byte scalar readings");
     var fuel = ObdResponseParser.parsePidResponse("7E8 03 41 2F 80");
     if (fuel.size()!=1 || !"50.20".equals(fuel.get(0).value)) throw new AssertionError("Fuel level PID failed");
+    var multiEcuDtcs = ObdResponseParser.parseDtcs("7E8 06 43 01 33 00 00\\n7E9 06 43 01 01 00 00");
+    if (multiEcuDtcs.size()!=2 || !multiEcuDtcs.contains("P0133") || !multiEcuDtcs.contains("P0101")) throw new AssertionError("Multi-ECU DTC parsing failed: "+multiEcuDtcs);
     var pending = ObdResponseParser.parseDtcs("47 01 01 00 00");
     if (pending.size()!=1 || !"P0101".equals(pending.get(0))) throw new AssertionError("Pending DTC parse failed: "+pending);
     if (!ObdResponseParser.parsePidResponse("NO DATA").isEmpty()) throw new AssertionError("Invalid response must not create readings");
