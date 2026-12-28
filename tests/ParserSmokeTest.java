@@ -31,7 +31,7 @@ public class ParserSmokeTest {
     if (!"1HGCM82633A004352".equals(vin)) throw new AssertionError("VIN parse failed: " + vin);
     if (!readiness.contains("Catalisador: concluído") || !readiness.contains("Aquecedor do sensor de oxigênio: concluído"))
       throw new AssertionError("Spark readiness C/D bit mapping failed: " + readiness);
-    String dieselReadiness = ObdResponseParser.parseReadiness("7E8 06 41 01 00 0F A9 08");
+    String dieselReadiness = ObdResponseParser.parseReadiness("7E8 06 41 01 00 0F E9 08");
     if (!dieselReadiness.contains("diesel") || !dieselReadiness.contains("Pressão de sobrealimentação: INCOMPLETO")
         || !dieselReadiness.contains("Filtro de partículas: concluído"))
       throw new AssertionError("Diesel readiness mapping failed: " + dieselReadiness);
