@@ -348,10 +348,11 @@ public class MainActivity extends Activity {
         String[] units = {"%","°C","rpm","km/h","°","g/s","%","V"};
         float[] max = {100,150,8000,240,64,655,100,18};
         for (int i=0;i<ids.length;i++) if(ids[i]==pid) {
-            LiveGaugeView view = new LiveGaugeView(names[i], "—", units[i], max[i]);
+            final String gaugeName = names[i];
+            LiveGaugeView view = new LiveGaugeView(gaugeName, "—", units[i], max[i]);
             liveGauges.put(pid, view);
             view.setOnLongClickListener(v -> {
-                new AlertDialog.Builder(this).setTitle(names[i]).setItems(new String[]{"Remover instrumento"}, (d,w) -> {
+                new AlertDialog.Builder(this).setTitle(gaugeName).setItems(new String[]{"Remover instrumento"}, (d,w) -> {
                     dashboardPids.remove(Integer.valueOf(pid));
                     getSharedPreferences("dashboard", MODE_PRIVATE).edit().putString("pids", joinPids()).apply();
                     rebuildGaugeGrid();
