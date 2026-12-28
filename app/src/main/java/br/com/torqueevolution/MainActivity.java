@@ -482,7 +482,17 @@ public class MainActivity extends Activity {
                     0x4C,0x4D,0x4E,0x51,0x52,0x5B,0x5C,0x5E,0x61,0x62,0x63,0x66};
             List<Integer> pollPids = new ArrayList<>();
             for (int pid : decodable) if (supported.contains(pid)) pollPids.add(pid);
-            if (pollPids.isEmpty()) for (int pid : new int[]{0x0C,0x0D,0x05,0x0F,0x11,0x42}) pollPids.add(pid);
+            // Do not probe guessed PIDs when the ECU did not provide a valid support bitmap.
+            // This prevents false sensor values and unnecessary requests to unsupported ECUs.
+            if (pollPids.isEmpty()) {
+                livePolling.set(false);
+                runOnUiThread(() -> {
+                    if (liveOutput != null && "TEMPO REAL".equals(currentPage))
+                        liveOutput.setText("A ECU não informou PIDs suportados válidos.\nVerifique a compatibilidade OBD-II, o protocolo e o adaptador.");
+                    toast("ECU sem bitmap OBD-II válido; leitura automática pausada.");
+                });
+                return;
+            }
             while (livePolling.get() && connection.isConnected()) {
                 StringBuilder report = new StringBuilder("LEITURA AUTOMÁTICA OBD-II\n");
                 report.append("PIDs identificados: ").append(supported.isEmpty() ? "bitmap indisponível; consulta básica" : supported.size()).append("\n");
