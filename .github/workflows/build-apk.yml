@@ -40,3 +40,15 @@ jobs:
           name: torque-evolution-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Package complete source code
+        run: |
+          zip -r torque-evolution-source.zip . \
+            -x ".git/*" ".gradle/*" "**/build/*" "local.properties"
+
+      - name: Upload source code
+        uses: actions/upload-artifact@v7
+        with:
+          name: torque-evolution-source-code
+          path: torque-evolution-source.zip
+          if-no-files-found: error
