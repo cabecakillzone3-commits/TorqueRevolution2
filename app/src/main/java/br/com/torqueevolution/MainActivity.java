@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(bg); getWindow().setNavigationBarColor(bg);
         connection = new ElmConnection(this);
         new Thread(() -> { try { J1939Catalog.load(getAssets()); } catch (Exception ignored) {} }).start();
-        buildShell(); showHome();
+        buildShell(); navigate("TEMPO REAL");
     }
 
     private void buildShell() {
