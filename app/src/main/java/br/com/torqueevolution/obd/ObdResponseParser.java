@@ -43,14 +43,14 @@ public final class ObdResponseParser {
 
     private static boolean pidNeedsTwoBytes(int pid) {
         switch (pid) {
-            case 0x0C: case 0x10: case 0x1F: case 0x21: case 0x22: case 0x23:
+            case 0x0C: case 0x10: case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x19: case 0x1A: case 0x1B: case 0x1F: case 0x21: case 0x22: case 0x23:
             case 0x31: case 0x32: case 0x3C: case 0x3D: case 0x3E: case 0x3F:
             case 0x42: case 0x43: case 0x4D: case 0x4E: case 0x5E: case 0x63:
                 return true;
             default: return false;
         }
     }
-    private static boolean pidNeedsFourBytes(int pid) { return false; }
+    private static boolean pidNeedsFourBytes(int pid) { return pid == 0x66; }
 
     private static Reading decodeStandardPid(int pid, int a, int b, int c, int d) {
         int ab = a * 256 + b;
@@ -73,7 +73,8 @@ public final class ObdResponseParser {
             case 0x13: return val(pid,"Sensores de oxigênio presentes",a,"máscara");
             case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x19:
             case 0x1A: case 0x1B:
-                return val(pid,"Sensor de oxigênio " + (pid-0x13) + " tensão",a/200.0,"V");
+                return val(pid,"Sensor de oxigênio " + (pid-0x13), a/200.0,
+                        "V | Correção curta: " + String.format(Locale.US,"%.2f",((b-128)*100.0/128.0)) + "%");
             case 0x1C: return val(pid,"Padrão OBD informado pela ECU",a,"código");
             case 0x1D: return val(pid,"Sensores de oxigênio presentes (bancos)",a,"máscara");
             case 0x1E: return val(pid,"Entrada auxiliar",a,"estado");
@@ -109,7 +110,7 @@ public final class ObdResponseParser {
             case 0x61: return pct(pid,"Torque relativo do motor",a-125,100.0/125.0);
             case 0x62: return pct(pid,"Torque real do motor",a-125,100.0/125.0);
             case 0x63: return val(pid,"Torque de referência do motor",ab,"Nm");
-            case 0x66: return val(pid,"Fluxo de ar MAF",ab/32.0,"g/s");
+            case 0x66: return val(pid,"Fluxo de ar MAF (sensores A/B)", ab/32.0, "g/s | Sensor B: " + String.format(Locale.US,"%.2f",(c*256+d)/32.0) + " g/s");
             case 0x67: return val(pid,"Temperatura do líquido de arrefecimento",a-40,"°C");
             case 0x68: return val(pid,"Temperatura do ar de admissão",a-40,"°C");
             default: return null;
