@@ -54,12 +54,27 @@ public final class ElmConnection {
             if (!isConnected() || input == null || output == null) return "Sem conexão com o adaptador.";
             try {
                 output.write((command + "\r").getBytes(StandardCharsets.US_ASCII)); output.flush();
-                StringBuilder response = new StringBuilder(); long end = System.currentTimeMillis() + 3000;
-                while (System.currentTimeMillis() < end) {
-                    if (input.available() > 0) { int b = input.read(); if (b < 0 || b == '>') break; response.append((char)b); }
-                    else Thread.sleep(10);
+                StringBuilder response = new StringBuilder();
+                long startedAt = System.currentTimeMillis();
+                long lastByteAt = startedAt;
+                boolean receivedData = false;
+                // Some ELM clones send the prompt late or omit it entirely. Keep a hard
+                // deadline, but also finish shortly after the response becomes idle.
+                while (System.currentTimeMillis() - startedAt < 5000) {
+                    if (input.available() > 0) {
+                        int b = input.read();
+                        if (b < 0) break;
+                        if (b == '>') break;
+                        response.append((char) b);
+                        receivedData = true;
+                        lastByteAt = System.currentTimeMillis();
+                    } else {
+                        long now = System.currentTimeMillis();
+                        if (receivedData && now - lastByteAt >= 350) break;
+                        Thread.sleep(10);
+                    }
                 }
-                return response.toString().trim();
+                return response.toString().replace("\\r", "\\n").trim();
             } catch (Exception e) { return "Erro de comunicação: " + e.getMessage(); }
         }
     }
