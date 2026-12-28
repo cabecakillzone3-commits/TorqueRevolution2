@@ -1,0 +1,31 @@
+import br.com.torqueevolution.obd.ObdResponseParser;
+import br.com.torqueevolution.data.J1939FrameParser;
+public class ParserSmokeTest {
+  public static void main(String[] args) {
+    var readings = ObdResponseParser.parsePidResponse("7E8 04 41 0C 1A F8");
+    if (readings.size()!=1 || !"1726".equals(readings.get(0).value)) throw new AssertionError("RPM parse failed: "+readings.size());
+    var speed = ObdResponseParser.parsePidResponse("7E8 03 41 0D 64");
+    if (speed.size()!=1 || !"100".equals(speed.get(0).value)) throw new AssertionError("Speed parse failed");
+    var dtcs = ObdResponseParser.parseDtcs("43 01 33 00 00");
+    if (dtcs.size()!=1 || !"P0133".equals(dtcs.get(0))) throw new AssertionError("DTC parse failed: "+dtcs);
+    var frame = J1939FrameParser.parseElmLine("18F00400 8 FF FF FF 68 13 FF FF FF");
+    if (frame==null || frame.pgn!=61444 || frame.sourceAddress!=0 || !"FFFFFF6813FFFFFF".equals(frame.payload)) throw new AssertionError("J1939 frame parse failed: "+(frame==null?"null":frame.pgn+" "+frame.payload));
+    var supported = ObdResponseParser.parseSupportedPids("7E8 06 41 00 BE 1F A8 13");
+    if (supported.isEmpty() || !supported.contains(0x0C)) throw new AssertionError("Supported PID bitmap parse failed: "+supported);
+    String readiness = ObdResponseParser.parseReadiness("7E8 06 41 01 81 07 65 00");
+    if (!readiness.contains("MIL: ACESO") || !readiness.contains("DTC armazenados: 1") || !readiness.contains("\nMotor:")) throw new AssertionError("Readiness parse/line-break failed: "+readiness);
+    var multi = ObdResponseParser.parsePidResponse("7E8 04 41 0C 1A F8\n7E9 03 41 0D 32");
+    if (multi.size()!=2 || !"1726".equals(multi.get(0).value) || !"50".equals(multi.get(1).value))
+      throw new AssertionError("Multi ECU/multi PID response failed: "+multi.size());
+    var coolant = ObdResponseParser.parsePidResponse("7E8 03 41 05 7B");
+    if (coolant.size()!=1 || !"83".equals(coolant.get(0).value)) throw new AssertionError("Coolant PID failed");
+    var maf = ObdResponseParser.parsePidResponse("7E8 04 41 10 13 88");
+    if (maf.size()!=1 || !"50".equals(maf.get(0).value)) throw new AssertionError("MAF PID failed");
+    var fuel = ObdResponseParser.parsePidResponse("7E8 03 41 2F 80");
+    if (fuel.size()!=1 || !"50.20".equals(fuel.get(0).value)) throw new AssertionError("Fuel level PID failed");
+    var pending = ObdResponseParser.parseDtcs("47 01 01 00 00");
+    if (pending.size()!=1 || !"P0101".equals(pending.get(0))) throw new AssertionError("Pending DTC parse failed: "+pending);
+    if (!ObdResponseParser.parsePidResponse("NO DATA").isEmpty()) throw new AssertionError("Invalid response must not create readings");
+    System.out.println("OK: OBD RPM, speed, coolant, MAF, fuel, stored/pending DTC, supported PIDs, readiness, multi-ECU and J1939 frame parsers");
+  }
+}

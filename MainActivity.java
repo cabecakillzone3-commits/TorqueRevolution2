@@ -1,0 +1,408 @@
+package br.com.torqueevolution;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.ViewGroup;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.GridLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import br.com.torqueevolution.obd.ElmConnection;
+import br.com.torqueevolution.data.J1939Catalog;
+import br.com.torqueevolution.data.J1939FrameParser;
+import br.com.torqueevolution.obd.ObdResponseParser;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
+
+/** First native Android shell for Torque Evolution. */
+public class MainActivity extends Activity {
+    private final int bg = Color.rgb(15, 17, 21), panel = Color.rgb(29, 33, 40), red = Color.rgb(235, 55, 65), muted = Color.rgb(155, 164, 176);
+    private LinearLayout root, content;
+    private TextView connectionStatus, pageTitle;
+    private ElmConnection connection;
+    private String currentPage = "INÍCIO";
+    private final AtomicBoolean livePolling = new AtomicBoolean(false);
+    private TextView liveOutput;
+    private final Map<Integer, LiveGaugeView> liveGauges = new HashMap<>();
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(bg); getWindow().setNavigationBarColor(bg);
+        connection = new ElmConnection(this);
+        new Thread(() -> { try { J1939Catalog.load(getAssets()); } catch (Exception ignored) {} }).start();
+        buildShell(); showHome();
+    }
+
+    private void buildShell() {
+        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(bg);
+        LinearLayout header = new LinearLayout(this); header.setPadding(18, 18, 18, 12); header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand = text("TORQUE EVOLUTION", 18, Color.WHITE, true); header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        connectionStatus = text("● DESCONECTADO", 11, red, true); header.addView(connectionStatus); root.addView(header);
+        pageTitle = text("INÍCIO", 13, muted, true); pageTitle.setPadding(18, 4, 18, 10); root.addView(pageTitle);
+        content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(14, 4, 14, 12);
+        ScrollView scroll = new ScrollView(this); scroll.addView(content); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        HorizontalScrollView navScroll = new HorizontalScrollView(this); navScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout nav = new LinearLayout(this); nav.setPadding(8, 8, 8, 12);
+        for (String tab : new String[]{"INÍCIO", "TEMPO REAL", "DIAGNÓSTICO", "J1939", "CAN"}) { Button b = button(tab); b.setOnClickListener(v -> navigate(tab)); nav.addView(b); }
+        navScroll.addView(nav); root.addView(navScroll); setContentView(root);
+    }
+
+    private void navigate(String page) {
+        currentPage = page; pageTitle.setText(page);
+        if ("INÍCIO".equals(page)) showHome();
+        else if ("TEMPO REAL".equals(page)) showDashboard();
+        else if ("DIAGNÓSTICO".equals(page)) showDiagnostics();
+        else if ("J1939".equals(page)) showJ1939();
+        else showCan();
+    }
+    private void clear() { content.removeAllViews(); }
+
+    private void showHome() {
+        clear();
+        TextView brand = text("TORQUE", 34, Color.WHITE, true);
+        brand.setGravity(Gravity.CENTER);
+        brand.setLetterSpacing(0.08f);
+        content.addView(brand);
+        TextView subtitle = text("ENGINE MANAGEMENT · DIAGNÓSTICO E FERRAMENTAS", 9, muted, true);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, 0, 0, 8);
+        content.addView(subtitle);
+        TextView profile = text("Perfil: Meu veículo   •   Toque para alterar", 11, Color.rgb(45, 170, 235), true);
+        profile.setGravity(Gravity.CENTER);
+        profile.setPadding(0, 0, 0, 12);
+        profile.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Perfil do veículo")
+                .setMessage("O perfil será associado à identificação da ECU e aos dados do veículo.")
+                .setPositiveButton("OK", null).show());
+        content.addView(profile);
+
+        GridLayout menu = new GridLayout(this);
+        menu.setColumnCount(3);
+        menu.setRowCount(3);
+        menu.setUseDefaultMargins(false);
+        menu.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
+        String[][] items = {
+                {"◉", "Tempo real", "TEMPO REAL"},
+                {"?", "Ajuda", "AJUDA"},
+                {"⚙", "Plugins", "PLUGINS"},
+                {"⚠", "Códigos de falha", "DIAGNÓSTICO"},
+                {"GAUGE", "", "GAUGE"},
+                {"⌁", "Status do adaptador", "ADAPTADOR"},
+                {"⌖", "Mapa", "MAPA"},
+                {"▥", "Resultados dos testes", "RESULTADOS"},
+                {"▤", "Gráficos", "GRÁFICOS"}
+        };
+        for (String[] item : items) {
+            View tile;
+            if ("GAUGE".equals(item[2])) tile = homeCenterGauge();
+            else tile = homeTile(item[0], item[1], item[2]);
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f));
+            lp.width = 0;
+            lp.height = dp(112);
+            lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+            menu.addView(tile, lp);
+        }
+        content.addView(menu, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView hint = text("Conecte seu adaptador OBD-II para iniciar a leitura automática.", 11, muted, false);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(8, 12, 8, 8);
+        content.addView(hint);
+        LinearLayout connectRow = new LinearLayout(this);
+        connectRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button bt = button("BLUETOOTH"); bt.setOnClickListener(v -> chooseBluetooth());
+        Button wifi = button("WI-FI"); wifi.setOnClickListener(v -> wifiDialog());
+        connectRow.addView(bt, new LinearLayout.LayoutParams(0, -2, 1));
+        connectRow.addView(wifi, new LinearLayout.LayoutParams(0, -2, 1));
+        content.addView(connectRow);
+    }
+
+    private View homeTile(String symbol, String label, String action) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(3), dp(5), dp(3), dp(5));
+        TextView icon = text(symbol, 29, "⚠".equals(symbol) ? Color.rgb(238,190,35) :
+                ("?".equals(symbol) ? Color.rgb(40,175,225) : Color.rgb(75,205,130)), true);
+        icon.setGravity(Gravity.CENTER);
+        tile.addView(icon);
+        TextView caption = text(label, 10, Color.WHITE, true);
+        caption.setGravity(Gravity.CENTER);
+        tile.addView(caption);
+        tile.setOnClickListener(v -> openHomeAction(action));
+        return tile;
+    }
+
+    private View homeCenterGauge() {
+        LinearLayout holder = new LinearLayout(this);
+        holder.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        circle.setColor(Color.rgb(38, 40, 44));
+        circle.setStroke(dp(5), Color.rgb(130, 133, 138));
+        TextView gauge = text("Accel\n0.0\n\n●", 21, Color.WHITE, true);
+        gauge.setGravity(Gravity.CENTER);
+        gauge.setBackground(circle);
+        holder.addView(gauge, new LinearLayout.LayoutParams(dp(108), dp(108)));
+        holder.setOnClickListener(v -> navigate("TEMPO REAL"));
+        return holder;
+    }
+
+    private void openHomeAction(String action) {
+        switch (action) {
+            case "TEMPO REAL": navigate("TEMPO REAL"); break;
+            case "DIAGNÓSTICO": navigate("DIAGNÓSTICO"); break;
+            case "ADAPTADOR":
+                new AlertDialog.Builder(this).setTitle("Status do adaptador")
+                        .setMessage(connection.isConnected() ? "Adaptador conectado." : "Nenhum adaptador conectado.")
+                        .setPositiveButton("Bluetooth", (d,w) -> chooseBluetooth())
+                        .setNeutralButton("Wi-Fi", (d,w) -> wifiDialog())
+                        .setNegativeButton("Fechar", null).show(); break;
+            case "GRÁFICOS": showGraphs(); break;
+            case "RESULTADOS": showTestResults(); break;
+            case "MAPA": showMapPlaceholder(); break;
+            case "AJUDA": showHelp(); break;
+            case "PLUGINS": showPlugins(); break;
+        }
+    }
+
+    private void showDashboard() {
+        clear(); liveGauges.clear();
+        TextView intro = text("INFORMAÇÕES EM TEMPO REAL", 12, muted, true); content.addView(intro);
+        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(gauge("RPM", "—", "rpm"), new LinearLayout.LayoutParams(0, dp(150), 1));
+        row.addView(gauge("VELOCIDADE", "—", "km/h"), new LinearLayout.LayoutParams(0, dp(150), 1)); content.addView(row);
+        LinearLayout row2 = new LinearLayout(this); row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.addView(gauge("TEMP. MOTOR", "—", "°C"), new LinearLayout.LayoutParams(0, dp(135), 1));
+        row2.addView(gauge("TENSÃO", "—", "V"), new LinearLayout.LayoutParams(0, dp(135), 1)); content.addView(row2);
+        Button connect = button("CONECTAR ADAPTADOR"); connect.setOnClickListener(v ->
+                new AlertDialog.Builder(this).setTitle("Conectar adaptador").setItems(new String[]{"Bluetooth","Wi-Fi"}, (d,w) -> { if (w==0) chooseBluetooth(); else wifiDialog(); }).show());
+        content.addView(connect);
+        Button live = button("RETOMAR LEITURA AUTOMÁTICA"); live.setOnClickListener(v -> startLivePolling()); content.addView(live);
+        Button stopLive = button("PAUSAR LEITURA AUTOMÁTICA"); stopLive.setOnClickListener(v -> livePolling.set(false)); content.addView(stopLive);
+        liveOutput = text("Aguardando conexão e leitura dos sensores...", 13, Color.WHITE, false);
+        liveOutput.setPadding(14,14,14,14); liveOutput.setBackground(roundPanel()); content.addView(liveOutput);
+    }
+
+    private void showGraphs() {
+        clear(); cardTitle("GRÁFICOS EM TEMPO REAL");
+        addOutput("A tela de gráficos está preparada para receber séries de sensores. A plotagem contínua será habilitada após integrar o histórico temporal de cada PID.");
+        Button back = button("VOLTAR AO INÍCIO"); back.setOnClickListener(v -> navigate("INÍCIO")); content.addView(back);
+    }
+    private void showTestResults() {
+        clear(); cardTitle("RESULTADOS DOS TESTES");
+        Button readiness = button("LER MONITORES DE EMISSÕES"); readiness.setOnClickListener(v ->
+                new Thread(() -> { String value = ObdResponseParser.parseReadiness(connection.command("0101")); runOnUiThread(() -> addOutput(value)); }).start());
+        content.addView(readiness);
+        addOutput("Os resultados exibidos dependem dos testes que a ECU declara como suportados.");
+    }
+    private void showMapPlaceholder() {
+        clear(); cardTitle("MAPA / PERCURSO");
+        addOutput("O mapa será exibido quando houver uma fonte de localização autorizada. Esta versão não inventa posição ou percurso.");
+        Button back = button("VOLTAR AO INÍCIO"); back.setOnClickListener(v -> navigate("INÍCIO")); content.addView(back);
+    }
+    private void showHelp() {
+        clear(); cardTitle("AJUDA");
+        addOutput("1. Pareie o ELM327 nas configurações do Android.\n2. Conecte por Bluetooth ou Wi-Fi.\n3. A leitura OBD-II começa automaticamente.\n4. Use Diagnóstico para consultar DTCs e monitores.\n\nAlguns módulos exigem protocolos específicos do fabricante.");
+    }
+    private void showPlugins() {
+        clear(); cardTitle("PLUGINS");
+        addOutput("Área de extensões do Torque Evolution. Plugins externos serão habilitados quando houver uma API segura e documentada.");
+    }
+    private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private View gauge(String label, String value, String unit) {
+        int pid = "RPM".equals(label) ? 0x0C : "VELOCIDADE".equals(label) ? 0x0D :
+                "TEMP. MOTOR".equals(label) ? 0x05 : "TENSÃO".equals(label) ? 0x42 : -1;
+        LiveGaugeView view = new LiveGaugeView(label, value, unit);
+        if (pid >= 0) liveGauges.put(pid, view);
+        return view;
+    }
+
+    private void updateGauge(ObdResponseParser.Reading reading) {
+        LiveGaugeView target = liveGauges.get(reading.pid);
+        if (target != null) target.setReading(reading.value, reading.unit);
+    }
+
+    private final class LiveGaugeView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String label;
+        private String value, unit;
+        LiveGaugeView(String label, String value, String unit) {
+            super(MainActivity.this); this.label=label; this.value=value; this.unit=unit;
+            setBackground(roundPanel());
+        }
+        void setReading(String value, String unit) { this.value=value; this.unit=unit; postInvalidate(); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w=getWidth(), h=getHeight(), cx=w/2f, cy=h/2f+dp(5);
+            float radius=Math.min(w,h)*0.34f;
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(5));
+            paint.setColor(Color.rgb(75,78,84));
+            canvas.drawArc(new RectF(cx-radius,cy-radius,cx+radius,cy+radius),135,270,false,paint);
+            paint.setColor(red);
+            canvas.drawArc(new RectF(cx-radius,cy-radius,cx+radius,cy+radius),135,145,false,paint);
+            paint.setStyle(Paint.Style.FILL); paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.DEFAULT_BOLD); paint.setTextSize(sp(11)); paint.setColor(muted);
+            canvas.drawText(label,cx,dp(22),paint);
+            paint.setTextSize(sp(25)); paint.setColor(Color.WHITE);
+            canvas.drawText(value,cx,cy+dp(8),paint);
+            paint.setTextSize(sp(11)); paint.setColor(red);
+            canvas.drawText(unit,cx,cy+dp(28),paint);
+        }
+    }
+    private float sp(float value) { return value * getResources().getDisplayMetrics().scaledDensity; }
+    private android.graphics.drawable.GradientDrawable roundPanel() { android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(); d.setColor(panel); d.setCornerRadius(18); return d; }
+
+    private void showDiagnostics() {
+        clear(); cardTitle("DIAGNÓSTICO OBD-II");
+        Button stored = button("LER FALHAS ARMAZENADAS"); stored.setOnClickListener(v -> runDtc("03", "Falhas armazenadas")); content.addView(stored);
+        Button pending = button("LER FALHAS PENDENTES"); pending.setOnClickListener(v -> runDtc("07", "Falhas pendentes")); content.addView(pending);
+        Button permanent = button("LER FALHAS PERMANENTES"); permanent.setOnClickListener(v -> runDtc("0A", "Falhas permanentes")); content.addView(permanent);
+        Button clearCodes = button("LIMPAR CÓDIGOS DE FALHA"); clearCodes.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Confirmar limpeza").setMessage("O comando 04 pode apagar DTCs e dados associados da ECU. Deseja continuar?").setNegativeButton("Cancelar", null).setPositiveButton("Limpar", (d,w) -> runCommand("04", "Limpeza de DTC")).show()); content.addView(clearCodes);
+        Button readiness = button("ATUALIZAR MONITORES DE EMISSÕES"); readiness.setOnClickListener(v -> new Thread(() -> { String raw = connection.command("0101"); String parsed = ObdResponseParser.parseReadiness(raw); runOnUiThread(() -> addOutput(parsed)); }).start()); content.addView(readiness);
+        Button live = button("CONSULTAR PIDs SUPORTADOS"); live.setOnClickListener(v -> runCommand("0100", "PIDs suportados")); content.addView(live);
+        addOutput("DTCs armazenados, pendentes e permanentes são consultados separadamente. A disponibilidade depende da ECU e do protocolo OBD-II do veículo.");
+    }
+    private void showJ1939() {
+        clear(); cardTitle("SAE J1939 · CAN 29 BIT / 250 kbit/s");
+        addOutput("Base carregada: " + J1939Catalog.count() + " definições SPN. O decodificador de referência está integrado. A leitura em tempo real depende de adaptador e de validar o formato de frame recebido.");
+        Button start = button("INICIAR MONITOR J1939"); start.setOnClickListener(v -> { if (!connection.isConnected()) { toast("Conecte um adaptador primeiro."); return; }
+            new Thread(() -> { String protocol = connection.command("ATSP A"); runOnUiThread(() -> addOutput("Protocolo J1939: " + protocol));
+                boolean started = connection.startMonitor("ATMA", new ElmConnection.MonitorListener() {
+                    @Override public void onLine(String line) {
+                        if (line == null || line.isEmpty() || line.contains("SEARCHING") || line.contains("STOPPED")) return;
+                        J1939FrameParser.Frame frame = J1939FrameParser.parseElmLine(line);
+                        if (frame == null) { runOnUiThread(() -> addOutput("CAN bruto: " + line)); return; }
+                        List<br.com.torqueevolution.data.TorqueProJ1939Decoder.DecodedSPN> decoded = J1939Catalog.decode(frame.payload, frame.pgn, frame.sourceAddress);
+                        StringBuilder report = new StringBuilder(String.format(java.util.Locale.US, "CAN ID %s | PGN %d | SA %d | %d bytes", frame.idHex(), frame.pgn, frame.sourceAddress, frame.payload.length()/2));
+                        if (decoded != null) for (br.com.torqueevolution.data.TorqueProJ1939Decoder.DecodedSPN item : decoded) {
+                            report.append("\nSPN ").append(item.definition.spn).append(" · ").append(item.definition.description).append(": ");
+                            report.append(item.displayText != null ? item.displayText : (item.value != null ? item.value : "N/A"));
+                        }
+                        String output = report.toString(); runOnUiThread(() -> addOutput(output));
+                    }
+                    @Override public void onStopped(String reason) { runOnUiThread(() -> addOutput("Monitor J1939: " + reason)); }
+                }); if (!started) runOnUiThread(() -> toast("Não foi possível iniciar o monitor."));
+            }).start(); }); content.addView(start);
+        Button stop = button("PARAR MONITOR J1939"); stop.setOnClickListener(v -> connection.stopMonitor()); content.addView(stop);
+        Button disconnect = button("DESCONECTAR ADAPTADOR"); disconnect.setOnClickListener(v -> { livePolling.set(false); connection.close(); setConnected(false); }); content.addView(disconnect);
+    }
+    private void showCan() {
+        clear(); cardTitle("CAN MONITOR"); addOutput("Monitor CAN em desenvolvimento. A captura bruta será apresentada com timestamp, identificador, DLC e payload quando o adaptador fornecer frames em formato compatível.");
+        Button monitor = button("ATIVAR MONITOR ATMA"); monitor.setOnClickListener(v -> { if (connection.isConnected()) connection.startMonitor("ATMA", new ElmConnection.MonitorListener() { public void onLine(String line) { runOnUiThread(() -> addOutput(line)); } public void onStopped(String reason) { runOnUiThread(() -> addOutput(reason)); } }); else toast("Conecte um adaptador primeiro."); }); content.addView(monitor);
+        Button stop = button("PARAR CAPTURA"); stop.setOnClickListener(v -> connection.stopMonitor()); content.addView(stop);
+    }
+
+    private void chooseBluetooth() {
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 44); return; }
+        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter(); if (adapter == null) { toast("Bluetooth não disponível neste aparelho."); return; }
+        try {
+            Set<BluetoothDevice> bonded = adapter.getBondedDevices(); List<BluetoothDevice> devices = new ArrayList<>(); List<String> labels = new ArrayList<>();
+            for (BluetoothDevice d : bonded) { devices.add(d); labels.add(d.getName() + "\n" + d.getAddress()); }
+            if (devices.isEmpty()) { toast("Nenhum dispositivo pareado. Pareie o ELM327 nas configurações do Android."); return; }
+            new AlertDialog.Builder(this).setTitle("Selecione o adaptador pareado").setItems(labels.toArray(new String[0]), (dialog, which) -> new Thread(() -> { boolean ok = connection.connectBluetooth(devices.get(which)); runOnUiThread(() -> { setConnected(ok); if (ok) { toast("Bluetooth conectado — leitura automática iniciada"); startLivePolling(); } else toast("Falha na conexão Bluetooth"); }); }).start()).show();
+        } catch (SecurityException e) { toast("Permissão Bluetooth não concedida."); }
+    }
+    private void wifiDialog() {
+        LinearLayout form = new LinearLayout(this); form.setPadding(20, 8, 20, 4); form.setOrientation(LinearLayout.VERTICAL);
+        EditText host = new EditText(this); host.setSingleLine(); host.setHint("IP do adaptador (ex.: 192.168.0.10)"); host.setText("192.168.0.10"); form.addView(host);
+        EditText port = new EditText(this); port.setSingleLine(); port.setInputType(2); port.setHint("Porta TCP"); port.setText("35000"); form.addView(port);
+        new AlertDialog.Builder(this).setTitle("Conexão Wi-Fi").setView(form).setNegativeButton("Cancelar", null).setPositiveButton("Conectar", (d,w) -> {
+            String hostValue = host.getText().toString().trim();
+            int portValue;
+            try { portValue = Integer.parseInt(port.getText().toString().trim()); }
+            catch (NumberFormatException ex) { toast("Informe uma porta TCP válida."); return; }
+            if (hostValue.isEmpty() || portValue < 1 || portValue > 65535) { toast("IP/host e porta são obrigatórios. Porta válida: 1–65535."); return; }
+            new Thread(() -> { boolean ok = connection.connectWifi(hostValue, portValue); runOnUiThread(() -> { setConnected(ok); if (ok) { toast("Wi-Fi conectado — leitura automática iniciada"); startLivePolling(); } else toast("Falha na conexão Wi-Fi. Confira IP, porta e rede do adaptador."); }); }).start();
+        }).show();
+    }
+
+    private void startLivePolling() {
+        if (!connection.isConnected()) { toast("Conecte um adaptador primeiro."); return; }
+        if (!livePolling.compareAndSet(false, true)) return;
+        new Thread(() -> {
+            // Detecta blocos de PIDs suportados e prontidão; consultas serializadas pelo transporte.
+            List<Integer> supported = new ArrayList<>();
+            for (String base : new String[]{"0100", "0120", "0140", "0160", "0180"}) {
+                if (!livePolling.get()) break;
+                String response = connection.command(base);
+                supported.addAll(ObdResponseParser.parseSupportedPids(response));
+            }
+            // Consulta todos os PIDs padronizados conhecidos pelo decodificador, limitados
+            // ao bitmap anunciado pela ECU. Isso evita enviar comandos para PIDs não suportados.
+            int[] decodable = {0x04,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0x0C,0x0D,0x0E,0x0F,
+                    0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x1A,0x1B,0x1C,0x1D,
+                    0x1E,0x1F,0x21,0x22,0x23,0x2C,0x2D,0x2E,0x2F,0x30,0x31,0x32,0x33,
+                    0x3C,0x3D,0x3E,0x3F,0x42,0x43,0x45,0x46,0x47,0x48,0x49,0x4A,0x4B,
+                    0x4C,0x4D,0x4E,0x51,0x52,0x5B,0x5C,0x5E,0x61,0x62,0x63,0x66,0x67,0x68};
+            List<Integer> pollPids = new ArrayList<>();
+            for (int pid : decodable) if (supported.contains(pid)) pollPids.add(pid);
+            if (pollPids.isEmpty()) for (int pid : new int[]{0x0C,0x0D,0x05,0x0F,0x11,0x42}) pollPids.add(pid);
+            while (livePolling.get() && connection.isConnected()) {
+                StringBuilder report = new StringBuilder("LEITURA AUTOMÁTICA OBD-II\n");
+                report.append("PIDs identificados: ").append(supported.isEmpty() ? "bitmap indisponível; consulta básica" : supported.size()).append("\n");
+                String readiness = connection.command("0101");
+                report.append(ObdResponseParser.parseReadiness(readiness)).append("\n\n");
+                boolean gotValue = false;
+                for (int pid : pollPids) {
+                    if (!livePolling.get()) break;
+                    String raw = connection.command(String.format(java.util.Locale.US, "01%02X", pid));
+                    List<ObdResponseParser.Reading> readings = ObdResponseParser.parsePidResponse(raw);
+                    if (!readings.isEmpty()) gotValue = true;
+                    for (ObdResponseParser.Reading reading : readings) {
+                        report.append(reading.name).append(": ").append(reading.value).append(" ").append(reading.unit).append("\n");
+                        runOnUiThread(() -> updateGauge(reading));
+                    }
+                }
+                String text = report.toString().trim();
+                runOnUiThread(() -> { if (liveOutput != null && "TEMPO REAL".equals(currentPage)) liveOutput.setText(text); });
+                try { Thread.sleep(gotValue ? 1200 : 2000); } catch (InterruptedException ignored) { break; }
+            }
+            livePolling.set(false);
+        }, "TorqueEvolution-OBD-Poll").start();
+    }
+
+    private void runDtc(String service, String label) {
+        new Thread(() -> {
+            String raw = connection.command(service);
+            List<String> codes = ObdResponseParser.parseDtcs(raw);
+            String result = codes.isEmpty() ? label + ": nenhum código interpretável.\nResposta: " + raw
+                    : label + " (" + codes.size() + "):\n" + android.text.TextUtils.join("\n", codes);
+            runOnUiThread(() -> addOutput(result));
+        }, "TorqueEvolution-DTC").start();
+    }
+
+    private void runCommand(String cmd, String label) { new Thread(() -> { String result = connection.command(cmd); runOnUiThread(() -> addOutput(label + ":\n" + result)); }).start(); }
+    private void setConnected(boolean ok) { connectionStatus.setText(ok ? "● CONECTADO" : "● DESCONECTADO"); connectionStatus.setTextColor(ok ? Color.rgb(70, 210, 130) : red); }
+    private void cardTitle(String s) { TextView t = text(s, 14, Color.WHITE, true); t.setPadding(4, 12, 4, 10); content.addView(t); }
+    private void addOutput(String s) { TextView t = text(s, 12, Color.rgb(210,215,222), false); t.setPadding(14, 14, 14, 14); t.setBackground(roundPanel()); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.bottomMargin = 10; content.addView(t, p); }
+    private TextView text(String s, int size, int color, boolean bold) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return t; }
+    private Button button(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(11); b.setTextColor(Color.WHITE); b.setAllCaps(false); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(panel)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.bottomMargin = 8; b.setLayoutParams(p); return b; }
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) { super.onRequestPermissionsResult(requestCode, permissions, results); if (requestCode == 44 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) chooseBluetooth(); else toast("Permissão Bluetooth necessária."); }
+    @Override protected void onDestroy() { livePolling.set(false); if (connection != null) { connection.stopMonitor(); connection.close(); } super.onDestroy(); }
+}
