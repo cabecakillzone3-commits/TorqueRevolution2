@@ -463,10 +463,15 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             // Detecta blocos de PIDs suportados e prontidão; consultas serializadas pelo transporte.
             List<Integer> supported = new ArrayList<>();
-            for (String base : new String[]{"0100", "0120", "0140", "0160", "0180"}) {
-                if (!livePolling.get()) break;
-                String response = connection.command(base);
-                supported.addAll(ObdResponseParser.parseSupportedPids(response));
+            // Mode 01 bitmap blocks are chained: request the next block only when
+            // the previous bitmap advertises its continuation PID (20/40/60/80).
+            String[] bases = {"0100", "0120", "0140", "0160", "0180"};
+            int[] continuationPids = {0x20, 0x40, 0x60, 0x80};
+            for (int index = 0; index < bases.length && livePolling.get(); index++) {
+                String response = connection.command(bases[index]);
+                List<Integer> block = ObdResponseParser.parseSupportedPids(response);
+                supported.addAll(block);
+                if (index < continuationPids.length && !block.contains(continuationPids[index])) break;
             }
             // Consulta todos os PIDs padronizados conhecidos pelo decodificador, limitados
             // ao bitmap anunciado pela ECU. Isso evita enviar comandos para PIDs não suportados.
