@@ -14,7 +14,7 @@ public final class ObdResponseParser {
         // ELM responses may include CAN headers and byte counts. Parse each line/frame
         // independently and locate a valid 41xx service marker instead of flattening
         // all bytes from multiple ECUs into one synthetic stream.
-        String[] lines = response.toUpperCase(Locale.ROOT).split("[\\r\\n]+");
+        String[] lines = response.toUpperCase(Locale.ROOT).split("[\\r\n]+");
         for (String line : lines) {
             String hex = line.replaceAll("[^0-9A-F]", "");
             int marker = hex.indexOf("41");
@@ -181,13 +181,13 @@ public final class ObdResponseParser {
             boolean diesel = (b & 0x08) != 0;
             StringBuilder out = new StringBuilder();
             out.append("MIL: ").append((a & 0x80) != 0 ? "ACESO" : "apagado")
-                    .append("\\nDTC armazenados: ").append(a & 0x7F)
-                    .append("\\nMotor: ").append(diesel ? "ignição por compressão (diesel)" : "ignição por centelha (gasolina/etanol)")
-                    .append("\\nMonitores contínuos:");
+                    .append("\nDTC armazenados: ").append(a & 0x7F)
+                    .append("\nMotor: ").append(diesel ? "ignição por compressão (diesel)" : "ignição por centelha (gasolina/etanol)")
+                    .append("\nMonitores contínuos:");
             appendReadiness(out, "Falhas de combustão", (b & 0x01) != 0, (b & 0x10) != 0);
             appendReadiness(out, "Sistema de combustível", (b & 0x02) != 0, (b & 0x20) != 0);
             appendReadiness(out, "Componentes abrangentes", (b & 0x04) != 0, (b & 0x40) != 0);
-            out.append("\\nMonitores não contínuos:");
+            out.append("\nMonitores não contínuos:");
             if (!diesel) {
                 String[] names = {"Catalisador", "Catalisador aquecido", "Sistema evaporativo", "Ar secundário",
                         "Refrigerante do A/C", "Sensor de oxigênio", "Aquecedor do sensor de oxigênio", "EGR / VVT"};
@@ -206,7 +206,7 @@ public final class ObdResponseParser {
 
     private static void appendReadiness(StringBuilder out, String name, boolean supported, boolean incomplete) {
         if (!supported) return;
-        out.append("\\n• ").append(name).append(": ").append(incomplete ? "INCOMPLETO" : "concluído");
+        out.append("\n• ").append(name).append(": ").append(incomplete ? "INCOMPLETO" : "concluído");
     }
 
     /** Parses the DTC that triggered the currently available freeze-frame record (Mode 02 PID 02). */
