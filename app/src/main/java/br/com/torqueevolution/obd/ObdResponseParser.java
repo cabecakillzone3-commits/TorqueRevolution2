@@ -181,30 +181,32 @@ public final class ObdResponseParser {
             boolean diesel = (b & 0x08) != 0;
             StringBuilder out = new StringBuilder();
             out.append("MIL: ").append((a & 0x80) != 0 ? "ACESO" : "apagado")
-                    .append("\nDTC armazenados: ").append(a & 0x7F)
-                    .append("\nMotor: ").append(diesel ? "ignição por compressão" : "ignição por centelha")
-                    .append("\nMonitores de emissões:");
-            appendMonitor(out, "Falhas de combustão", b, c, 0, 0);
-            appendMonitor(out, "Sistema de combustível", b, c, 1, 1);
-            appendMonitor(out, "Componentes abrangentes", b, c, 2, 2);
-            appendMonitor(out, "Catalisador", c, d, 0, 3);
-            appendMonitor(out, "Catalisador aquecido", c, d, 1, 4);
-            appendMonitor(out, "Sistema evaporativo", c, d, 2, 5);
-            appendMonitor(out, "Ar secundário", c, d, 3, 6);
-            appendMonitor(out, "Refrigerante do A/C", c, d, 4, 7);
-            appendMonitor(out, "Sensor de oxigênio", c, d, 5, 8);
-            appendMonitor(out, "Aquecedor do sensor de oxigênio", c, d, 6, 9);
-            appendMonitor(out, "EGR / VVT", c, d, 7, 10);
+                    .append("\\nDTC armazenados: ").append(a & 0x7F)
+                    .append("\\nMotor: ").append(diesel ? "ignição por compressão (diesel)" : "ignição por centelha (gasolina/etanol)")
+                    .append("\\nMonitores contínuos:");
+            appendReadiness(out, "Falhas de combustão", (b & 0x01) != 0, (b & 0x10) != 0);
+            appendReadiness(out, "Sistema de combustível", (b & 0x02) != 0, (b & 0x20) != 0);
+            appendReadiness(out, "Componentes abrangentes", (b & 0x04) != 0, (b & 0x40) != 0);
+            out.append("\\nMonitores não contínuos:");
+            if (!diesel) {
+                String[] names = {"Catalisador", "Catalisador aquecido", "Sistema evaporativo", "Ar secundário",
+                        "Refrigerante do A/C", "Sensor de oxigênio", "Aquecedor do sensor de oxigênio", "EGR / VVT"};
+                for (int bit = 0; bit < 8; bit++)
+                    appendReadiness(out, names[bit], (c & (1 << bit)) != 0, (d & (1 << bit)) != 0);
+            } else {
+                String[] names = {"Catalisador NMHC", "Pós-tratamento NOx", null, "Pressão de sobrealimentação",
+                        null, "Sensor de gases de escape", "Filtro de partículas", "EGR / VVT"};
+                for (int bit = 0; bit < 8; bit++)
+                    if (names[bit] != null) appendReadiness(out, names[bit], (c & (1 << bit)) != 0, (d & (1 << bit)) != 0);
+            }
             out.append("\nBytes brutos: ").append(String.format(Locale.US, "%02X %02X %02X", b, c, d));
             return out.toString();
         } catch (RuntimeException ex) { return "Não foi possível interpretar a prontidão."; }
     }
 
-    private static void appendMonitor(StringBuilder out, String name, int supportByte,
-                                      int incompleteByte, int bit, int index) {
-        if ((supportByte & (1 << bit)) == 0) return;
-        out.append("\n• ").append(name).append(": ")
-                .append((incompleteByte & (1 << bit)) != 0 ? "INCOMPLETO" : "concluído");
+    private static void appendReadiness(StringBuilder out, String name, boolean supported, boolean incomplete) {
+        if (!supported) return;
+        out.append("\\n• ").append(name).append(": ").append(incomplete ? "INCOMPLETO" : "concluído");
     }
 
     /** Parses DTC responses from stored (43), pending (47), or permanent (4A) code services. */
