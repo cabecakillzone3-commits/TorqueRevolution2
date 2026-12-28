@@ -209,6 +209,22 @@ public final class ObdResponseParser {
         out.append("\\n• ").append(name).append(": ").append(incomplete ? "INCOMPLETO" : "concluído");
     }
 
+    /** Parses the DTC that triggered the currently available freeze-frame record (Mode 02 PID 02). */
+    public static String parseFreezeFrameDtc(String response) {
+        if (response == null) return "";
+        String hex = response.toUpperCase(Locale.ROOT).replaceAll("[^0-9A-F]", "");
+        int at = hex.indexOf("4202");
+        if (at < 0 || at + 8 > hex.length()) return "";
+        try {
+            int x = Integer.parseInt(hex.substring(at + 4, at + 6), 16);
+            int y = Integer.parseInt(hex.substring(at + 6, at + 8), 16);
+            if (x == 0 && y == 0) return "";
+            int family = (x >> 6) & 3;
+            return String.format(Locale.US, "%c%d%X%X%X", "PCBU".charAt(family),
+                    (x >> 4) & 3, x & 15, (y >> 4) & 15, y & 15);
+        } catch (RuntimeException ex) { return ""; }
+    }
+
     /** Parses DTC responses from stored (43), pending (47), or permanent (4A) code services. */
     public static List<String> parseDtcs(String response) {
         List<String> result = new ArrayList<>();
